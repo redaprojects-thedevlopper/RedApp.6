@@ -1,0 +1,1353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chess</title>
+<style>
+:root{--bg:#1f1b18;--panel:#2c2622;--text:#f3ebe0;--muted:#a89d90;--light:#eeddc0;--dark:#b07a4f;--frame:#5b3a20;--sel:#f7ec5a;--last:#d7c24a;--move:rgba(30,110,40,.55);--check:#e0443e}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at top,#3a2f27,var(--bg));color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;align-items:center;justify-content:center;padding:20px}
+.wrap{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start;justify-content:center;width:100%;max-width:1000px}
+#boardWrap{width:min(92vw,88vh,560px)}
+#board{display:grid;grid-template-columns:repeat(8,1fr);border:12px solid var(--frame);border-radius:8px;box-shadow:0 18px 40px rgba(0,0,0,.45);user-select:none;touch-action:none;transition:transform .4s}
+.sq{position:relative;aspect-ratio:1;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:clamp(22px,6.2vw,50px);line-height:1}
+.light{background:var(--light)}
+.dark{background:var(--dark)}
+.last{background:var(--last)!important}
+.sel{background:var(--sel)!important}
+.check{background:radial-gradient(circle,var(--check) 0%,rgba(224,68,62,.7) 45%,transparent 75%)!important}
+.move::after,.capture::after{content:"";position:absolute;pointer-events:none}
+.move::after{width:30%;height:30%;border-radius:50%;background:var(--move)}
+.capture::after{inset:4%;border-radius:50%;border:5px solid var(--move)}
+.piece{cursor:grab;position:relative;z-index:1;touch-action:none}
+.white{color:#fff;text-shadow:0 0 3px #000,0 0 1px #000}
+.black{color:#111;text-shadow:0 0 2px rgba(255,255,255,.35)}
+.coord{position:absolute;font-size:11px;font-weight:700;pointer-events:none;opacity:.85}
+.light .coord{color:var(--dark)}
+.dark .coord{color:var(--light)}
+.rk{top:2px;left:4px}
+.fl{bottom:1px;right:4px}
+.ghost{position:fixed;display:none;pointer-events:none;z-index:20;font-size:clamp(34px,11vw,64px);line-height:1;transform:translate(-50%,-55%)}
+.ghost.show{display:block}
+/* 3D view: the board tilts and the pieces stand up with a raised shadow */
+.v3d #board{transform:perspective(900px) rotateX(38deg);box-shadow:0 34px 40px rgba(0,0,0,.55)}
+.v3d .sq{transform-style:preserve-3d}
+.v3d .piece{display:inline-block;transform:translateZ(16px);text-shadow:1px 1px 0 #666,2px 2px 0 #555,3px 3px 0 #444,4px 4px 0 #333,5px 6px 4px rgba(0,0,0,.6)}
+.panel{width:min(320px,92vw);background:var(--panel);border-radius:14px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+#banner{min-height:24px;font-weight:700;color:#ffd27a;margin-bottom:6px}
+#banner.check{color:#ff7b74}
+#banner.over{color:#9fe0a5;font-size:17px}
+#turn{font-size:15px;color:var(--muted);margin-bottom:12px}
+.cap{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted);min-height:28px;margin:4px 0}
+.cp{font-size:20px;margin-left:-2px}
+.mode{display:flex;gap:8px;margin-bottom:12px}
+.mode select{flex:1;padding:7px;border-radius:8px;background:#4a3c33;color:var(--text);border:0;font-size:13px}
+.tog{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin:0 0 10px}
+#netBox{margin-bottom:12px}
+#netMsg{font-size:13px;color:var(--muted);line-height:1.4;margin:0}
+#roomCode{font:700 34px monospace;letter-spacing:.3em;text-align:center;color:#ffd27a;margin:8px 0;min-height:40px}
+.joinRow{display:flex;gap:8px;margin-top:8px}
+#codeIn{flex:1;min-width:0;text-transform:uppercase;letter-spacing:.2em;font:700 18px monospace;text-align:center;background:#1f1b18;color:var(--text);border:1px solid #4a3c33;border-radius:8px;padding:8px}
+#netBox button{width:100%}
+.btns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:14px 0}
+button{background:#4a3c33;color:var(--text);border:0;border-radius:8px;padding:9px 6px;font-size:13px;cursor:pointer}
+button:hover{background:#5d4c40}
+h3{margin:6px 0;font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+#moves{list-style:none;margin:0;padding:0;max-height:240px;overflow:auto;font-variant-numeric:tabular-nums;font-size:14px;line-height:1.7}
+#scene{width:100%;aspect-ratio:1;border-radius:8px;overflow:hidden;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+#scene canvas{display:block;width:100%;height:auto;touch-action:none;cursor:grab}
+#menu{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:radial-gradient(rgba(30,22,16,.75),rgba(8,6,5,.94));z-index:50;padding:16px}
+#menu.show{display:flex}
+.menu-card{width:min(440px,92vw);max-height:92vh;overflow:auto;background:var(--panel);border:1px solid #4a3c33;border-radius:18px;padding:28px 26px;box-shadow:0 20px 60px rgba(0,0,0,.6);text-align:center}
+.menu-card h1{margin:0;font-size:46px;letter-spacing:.08em;color:#f3d9a4;font-family:Georgia,"Times New Roman",serif}
+.menu-card .sub{color:var(--muted);margin:6px 0 22px;font-size:14px}
+.menu-card h2{margin:0 0 14px;font-size:20px;color:#f3d9a4;font-family:Georgia,serif;font-weight:normal}
+.menu-card .page{display:grid;gap:10px}
+.menu-card .page[hidden]{display:none}
+.menu-card button{padding:14px;font-size:16px;border-radius:10px;background:#4a3c33;color:var(--text)}
+.menu-card button.primary{background:linear-gradient(#b8864b,#8a5e2e);color:#fff;font-weight:600}
+.menu-card label{display:grid;gap:6px;text-align:left;color:var(--muted);font-size:13px}
+.menu-card select{padding:10px;border-radius:10px;background:#1f1b18;color:var(--text);border:1px solid #4a3c33;font-size:15px;width:100%}
+.help{text-align:left;color:var(--text);font-size:14px;line-height:1.6;margin:0 0 6px}
+@media (max-width:640px){body{padding:10px}.wrap{gap:14px}.panel{padding:14px}}
+#promo{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);align-items:center;justify-content:center;gap:14px;z-index:9}
+#promo.show{display:flex}
+#promo button{font-size:56px;width:90px;height:90px;background:var(--panel);border-radius:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="boardWrap"><div id="board"></div><div id="scene" style="display:none"></div></div>
+  <aside class="panel">
+    <div id="banner"></div>
+    <div id="turn"></div>
+    <div class="cap"><span>Captured by White</span><span id="capByW"></span></div>
+    <div class="cap"><span>Captured by Black</span><span id="capByB"></span></div>
+    <div class="mode">
+      <select id="mode"><option value="local">Local (2 players)</option><option value="ai">vs Computer</option><option value="online">Online (room code)</option></select>
+      <select id="level"><option value="1">Easy</option><option value="2" selected>Medium</option><option value="3">Hard</option></select>
+    </div>
+    <div id="netBox" hidden>
+      <p id="netMsg">Create a room to get a 4-letter code, or type your friend's code to join.</p>
+      <div id="roomCode"></div>
+      <button id="btnHost">Create room</button>
+      <div class="joinRow"><input id="codeIn" maxlength="4" placeholder="CODE" autocomplete="off"><button id="btnJoin">Join</button></div>
+    </div>
+    <div class="tog"><label><input type="checkbox" id="view3d"> 3D view</label><select id="style3d"><option value="classic">Classic</option><option value="modern">Modern</option><option value="stone">Stone</option></select></div>
+    <div class="btns">
+      <button id="btnNew">New Game</button>
+      <button id="btnUndo">Undo Move</button>
+      <button id="btnFlip">Flip Board</button>
+      <button id="btnMenu">Menu</button>
+    </div>
+    <h3>Moves</h3>
+    <ol id="moves"></ol>
+  </aside>
+</div>
+<div id="promo"></div>
+
+<!-- Main menu -->
+<div id="menu" class="show">
+  <div class="menu-card">
+    <h1>Chess</h1>
+    <p class="sub">Choose how you want to play</p>
+
+    <div id="mainMenu" class="page">
+      <button class="primary" data-page="aiPage">Play vs Computer</button>
+      <button data-start="local">Two players (this PC)</button>
+      <button data-start="online">Play online (room code)</button>
+      <button data-page="settingsPage">Settings</button>
+      <button data-page="helpPage">How to play</button>
+      <button id="btnResume" hidden>Resume game</button>
+    </div>
+
+    <div id="aiPage" class="page" hidden>
+      <h2>Choose a difficulty</h2>
+      <button class="primary" data-start="ai" data-level="1">Easy</button>
+      <button class="primary" data-start="ai" data-level="2">Medium</button>
+      <button class="primary" data-start="ai" data-level="3">Hard</button>
+      <button data-page="mainMenu">Back</button>
+    </div>
+
+    <div id="settingsPage" class="page" hidden>
+      <h2>Settings</h2>
+      <label>Board view
+        <select id="mBoard"><option value="2d">Flat board</option><option value="3d" selected>3D room and table</option></select>
+      </label>
+      <label>Brightness <span id="brightVal">60%</span>
+        <input type="range" id="mBright" min="0.2" max="1.4" step="0.05" value="0.6">
+      </label>
+      <label>Piece style
+        <select id="mStyle"><option value="classic">Classic</option><option value="modern">Modern</option><option value="stone">Stone</option></select>
+      </label>
+      <p class="help">Settings apply the next time you start a game from this menu.</p>
+      <button data-page="mainMenu">Back</button>
+    </div>
+
+    <div id="helpPage" class="page" hidden>
+      <h2>How to play</h2>
+      <p class="help"><b>Move:</b> tap a piece, then tap a highlighted square. On a phone or mouse you can also drag a piece.</p>
+      <p class="help"><b>Goal:</b> checkmate the king so it cannot escape capture.</p>
+      <p class="help"><b>3D view:</b> drag on the board to turn the camera.</p>
+      <p class="help"><b>Online:</b> one player creates a room and shares the 4-letter code. The other types it in and joins.</p>
+      <p class="help"><b>Keys:</b> press Esc to open or close this menu.</p>
+      <button data-page="mainMenu">Back</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* =====================================================================
+   SETTINGS
+   Room codes are stored in a Supabase table named chess_rooms.
+   The key below is the project's public (publishable) key, which is safe in a web page.
+   ===================================================================== */
+const SB_URL = 'https://gzownlnwyijcjippmxhb.supabase.co';
+const SB_KEY = 'sb_publishable_Z_qe68ftziSd5phGNdB_WA_kSP_NQnn';
+
+/* =====================================================================
+   GAME LOGIC (pure functions, no DOM access)
+   Board: array of 64 entries, index = row*8 + col, row 0 = rank 8.
+   Piece: { t: 'p'|'n'|'b'|'r'|'q'|'k', c: 'w'|'b' } or null.
+   ===================================================================== */
+const FILES = 'abcdefgh';
+const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+const GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
+const KN = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+const ALL8 = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+const DIAG = [[-1,-1],[-1,1],[1,-1],[1,1]];
+const ORTH = [[-1,0],[1,0],[0,-1],[0,1]];
+const DIRS = { b: DIAG, r: ORTH, q: [...DIAG, ...ORTH] };
+
+const inb = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
+const rowOf = s => s >> 3;
+const colOf = s => s & 7;
+const algebraic = s => FILES[colOf(s)] + (8 - rowOf(s));
+
+/* Initial position, with the history of position keys used for threefold repetition. */
+function startState() {
+  const back = 'rnbqkbnr', board = Array(64).fill(null);
+  for (let c = 0; c < 8; c++) {
+    board[c] = { t: back[c], c: 'b' };     board[8 + c] = { t: 'p', c: 'b' };
+    board[48 + c] = { t: 'p', c: 'w' };    board[56 + c] = { t: back[c], c: 'w' };
+  }
+  const st = { board, turn: 'w', castle: { wK: 1, wQ: 1, bK: 1, bQ: 1 },
+               ep: null, half: 0, last: null, captured: [], sans: [], keys: [] };
+  st.keys.push(keyOf(st));
+  return st;
+}
+
+/* A string that identifies a position (used to detect repetitions). */
+function keyOf(st) {
+  return st.board.map(p => p ? p.c + p.t : '--').join('') +
+         st.turn + Object.values(st.castle).join('') + st.ep;
+}
+
+/* Is square s attacked by any piece of colour `by`? */
+function attacked(b, s, by) {
+  const r = rowOf(s), c = colOf(s);
+  const at = (rr, cc) => inb(rr, cc) ? b[rr * 8 + cc] : null;
+  const pr = by === 'w' ? r + 1 : r - 1;     // rows where an attacking pawn would stand
+  for (const dc of [-1, 1]) {
+    const p = at(pr, c + dc);
+    if (p && p.c === by && p.t === 'p') return true;
+  }
+  for (const [dr, dc] of KN) {
+    const p = at(r + dr, c + dc);
+    if (p && p.c === by && p.t === 'n') return true;
+  }
+  for (const [dr, dc] of ALL8) {
+    const p = at(r + dr, c + dc);
+    if (p && p.c === by && p.t === 'k') return true;
+  }
+  for (const type of ['b', 'r']) {
+    for (const [dr, dc] of DIRS[type]) {
+      for (let i = 1; inb(r + dr * i, c + dc * i); i++) {
+        const p = b[(r + dr * i) * 8 + c + dc * i];
+        if (p) {
+          if (p.c === by && (p.t === type || p.t === 'q')) return true;
+          break;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+/* Castling moves for the king on square s (checks rights, empty squares, and safe path). */
+function addCastling(st, s, out) {
+  const me = st.turn, opp = me === 'w' ? 'b' : 'w', row = me === 'w' ? 7 : 0, b = st.board;
+  if (s !== row * 8 + 4 || attacked(b, s, opp)) return;
+  const rook = c => b[row * 8 + c];
+  const empty = c => !b[row * 8 + c];
+  const safe = c => !attacked(b, row * 8 + c, opp);
+  if (st.castle[me + 'K'] && rook(7) && rook(7).t === 'r' && rook(7).c === me &&
+      empty(5) && empty(6) && safe(5) && safe(6))
+    out.push({ from: s, to: row * 8 + 6, castle: true });
+  if (st.castle[me + 'Q'] && rook(0) && rook(0).t === 'r' && rook(0).c === me &&
+      empty(1) && empty(2) && empty(3) && safe(3) && safe(2))
+    out.push({ from: s, to: row * 8 + 2, castle: true });
+}
+
+/* All moves, ignoring whether they leave one's own king in check. */
+function pseudoMoves(st) {
+  const b = st.board, me = st.turn, opp = me === 'w' ? 'b' : 'w', out = [];
+  for (let s = 0; s < 64; s++) {
+    const p = b[s];
+    if (!p || p.c !== me) continue;
+    const r = rowOf(s), c = colOf(s);
+
+    if (p.t === 'p') {
+      const d = me === 'w' ? -1 : 1, startRow = me === 'w' ? 6 : 1, lastRow = me === 'w' ? 0 : 7;
+      const pushPawn = (to, extra) => {
+        if (rowOf(to) === lastRow)
+          for (const pr of ['q', 'r', 'b', 'n']) out.push({ from: s, to, ...extra, promo: pr });
+        else out.push({ from: s, to, ...extra });
+      };
+      if (inb(r + d, c) && !b[(r + d) * 8 + c]) {
+        pushPawn((r + d) * 8 + c, {});
+        if (r === startRow && !b[(r + 2 * d) * 8 + c])
+          out.push({ from: s, to: (r + 2 * d) * 8 + c, dbl: true });
+      }
+      for (const dc of [-1, 1]) {
+        if (!inb(r + d, c + dc)) continue;
+        const t = (r + d) * 8 + c + dc, tgt = b[t];
+        if (tgt && tgt.c === opp) pushPawn(t, {});
+        else if (t === st.ep) out.push({ from: s, to: t, ep: true });
+      }
+    } else if (p.t === 'n' || p.t === 'k') {
+      for (const [dr, dc] of (p.t === 'n' ? KN : ALL8)) {
+        if (!inb(r + dr, c + dc)) continue;
+        const t = (r + dr) * 8 + c + dc, tgt = b[t];
+        if (!tgt || tgt.c === opp) out.push({ from: s, to: t });
+      }
+      if (p.t === 'k') addCastling(st, s, out);
+    } else {                                    // bishop, rook, queen slide along lines
+      for (const [dr, dc] of DIRS[p.t]) {
+        for (let i = 1; inb(r + dr * i, c + dc * i); i++) {
+          const t = (r + dr * i) * 8 + c + dc * i, tgt = b[t];
+          if (tgt && tgt.c === me) break;
+          out.push({ from: s, to: t });
+          if (tgt) break;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+function findKing(b, c) {
+  for (let s = 0; s < 64; s++) if (b[s] && b[s].t === 'k' && b[s].c === c) return s;
+  return -1;
+}
+
+function inCheck(b, c) {
+  const k = findKing(b, c);
+  return k >= 0 && attacked(b, k, c === 'w' ? 'b' : 'w');
+}
+
+/* Returns a new state after move m (the original state is not changed). */
+function applyMove(st, m) {
+  const n = { ...st, board: st.board.slice(), castle: { ...st.castle }, captured: [...st.captured] };
+  const b = n.board, p = b[m.from], me = p.c, opp = me === 'w' ? 'b' : 'w';
+  let cap = b[m.to];
+
+  if (m.ep) {                                   // en passant: the captured pawn sits behind the target
+    const capSq = m.to + (me === 'w' ? 8 : -8);
+    cap = b[capSq];
+    b[capSq] = null;
+  }
+  b[m.to] = m.promo ? { t: m.promo, c: me } : p;
+  b[m.from] = null;
+
+  if (m.castle) {                               // move the rook as well
+    const kingside = m.to > m.from;
+    const rf = kingside ? m.from + 3 : m.from - 4;
+    const rt = kingside ? m.from + 1 : m.from - 1;
+    b[rt] = b[rf];
+    b[rf] = null;
+  }
+
+  // A king or rook leaving (or being captured on) its home square removes castling rights.
+  const lose = s => {
+    if (s === 60) n.castle.wK = n.castle.wQ = 0;
+    if (s === 4) n.castle.bK = n.castle.bQ = 0;
+    if (s === 63) n.castle.wK = 0;
+    if (s === 56) n.castle.wQ = 0;
+    if (s === 7) n.castle.bK = 0;
+    if (s === 0) n.castle.bQ = 0;
+  };
+  lose(m.from);
+  lose(m.to);
+
+  n.ep = m.dbl ? (m.from + m.to) / 2 : null;
+  n.half = (p.t === 'p' || cap) ? 0 : st.half + 1;
+  if (cap) n.captured.push(cap);
+  n.turn = opp;
+  n.last = { from: m.from, to: m.to };
+  return n;
+}
+
+/* Legal moves: pseudo-legal moves that do not leave one's own king in check. */
+function legalMoves(st) {
+  return pseudoMoves(st).filter(m => !inCheck(applyMove(st, m).board, st.turn));
+}
+
+/* Positions where neither side can ever deliver checkmate. */
+function insufficient(b) {
+  const pcs = [];
+  for (let s = 0; s < 64; s++) if (b[s] && b[s].t !== 'k') pcs.push({ ...b[s], s });
+  if (pcs.length === 0) return true;
+  if (pcs.length === 1 && (pcs[0].t === 'b' || pcs[0].t === 'n')) return true;
+  if (pcs.every(p => p.t === 'b')) {
+    const col = p => (rowOf(p.s) + colOf(p.s)) % 2;
+    return pcs.every(p => col(p) === col(pcs[0]));
+  }
+  return false;
+}
+
+/* Overall state: is the game over, is anyone in check, and what message to show. */
+function status(st) {
+  const check = inCheck(st.board, st.turn);
+  if (legalMoves(st).length === 0) {
+    return check
+      ? { over: true, check, text: `Checkmate! ${st.turn === 'w' ? 'Black' : 'White'} wins.` }
+      : { over: true, check, text: 'Stalemate. The game is a draw.' };
+  }
+  if (insufficient(st.board)) return { over: true, check, text: 'Draw by insufficient material.' };
+  if (st.half >= 100) return { over: true, check, text: 'Draw by the 50-move rule.' };
+  const current = st.keys[st.keys.length - 1];
+  if (st.keys.filter(k => k === current).length >= 3)
+    return { over: true, check, text: 'Draw by threefold repetition.' };
+  return { over: false, check, text: check ? 'Check!' : '' };
+}
+
+/* Standard algebraic notation for move m played from state st. */
+function san(st, m) {
+  const b = st.board, p = b[m.from];
+  let s;
+  if (m.castle) {
+    s = m.to > m.from ? 'O-O' : 'O-O-O';
+  } else {
+    const cap = b[m.to] || m.ep;
+    if (p.t === 'p') {
+      s = cap ? FILES[colOf(m.from)] + 'x' + algebraic(m.to) : algebraic(m.to);
+      if (m.promo) s += '=' + m.promo.toUpperCase();
+    } else {
+      // Disambiguate when another piece of the same type can reach the same square.
+      const others = legalMoves(st).filter(o => o.to === m.to && o.from !== m.from && b[o.from].t === p.t);
+      let dis = '';
+      if (others.length) {
+        const sameFile = others.some(o => colOf(o.from) === colOf(m.from));
+        const sameRank = others.some(o => rowOf(o.from) === rowOf(m.from));
+        dis = !sameFile ? FILES[colOf(m.from)] : !sameRank ? String(8 - rowOf(m.from)) : algebraic(m.from);
+      }
+      s = p.t.toUpperCase() + dis + (cap ? 'x' : '') + algebraic(m.to);
+    }
+  }
+  const n = applyMove(st, m);
+  if (inCheck(n.board, n.turn)) s += legalMoves(n).length ? '+' : '#';
+  return s;
+}
+
+/* Plays move m and returns the new state with notation and position history updated. */
+function play(st, m) {
+  const text = san(st, m);
+  const n = applyMove(st, m);
+  n.sans = [...st.sans, text];
+  n.keys = [...st.keys, keyOf(n)];
+  return n;
+}
+
+/* =====================================================================
+   RENDERING AND INPUT
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+let S = null;                 // current game state
+let hist = [];                // previous states, used for Undo
+let sel = null;               // selected square, or null
+let legalFromSel = [];        // legal moves of the selected piece
+let flipped = false;          // board orientation
+let pendingPromo = null;      // promotion choices waiting for the player
+const isOwn = s => S.board[s] && S.board[s].c === S.turn;
+
+function select(s) {
+  sel = s;
+  legalFromSel = legalMoves(S).filter(m => m.from === s);
+  render();
+}
+
+function tryMove(from, to) {
+  const ms = legalMoves(S).filter(m => m.from === from && m.to === to);
+  sel = null; legalFromSel = [];
+  if (!ms.length) return render();
+  if (ms.length > 1) { pendingPromo = ms; return openPromo(S.turn); }
+  commit(ms[0]);
+}
+
+function onSquare(s) {
+  if (status(S).over || !canControl()) return;
+  if (sel !== null && legalFromSel.some(m => m.to === s)) return tryMove(sel, s);
+  if (isOwn(s)) return (s === sel) ? (sel = null, legalFromSel = [], render()) : select(s);
+  sel = null; legalFromSel = []; render();
+}
+
+/* Make a move. `remote` is true when it came from the other player or from the computer. */
+function commit(m, remote) {
+  hist.push(S);
+  S = play(S, m);
+  if (!remote && mode === 'online') send({ type: 'move', from: m.from, to: m.to, promo: m.promo });
+  sel = null; legalFromSel = [];
+  render();
+  scheduleAI();
+}
+
+function openPromo(color) {
+  const box = $('promo');
+  box.innerHTML = '';
+  for (const t of ['q', 'r', 'b', 'n']) {
+    const btn = document.createElement('button');
+    btn.textContent = GLYPH[t];
+    btn.className = color === 'w' ? 'white' : 'black';
+    btn.onclick = () => {
+      box.classList.remove('show');
+      const m = pendingPromo.find(x => x.promo === t);
+      pendingPromo = null;
+      commit(m);
+    };
+    box.appendChild(btn);
+  }
+  box.classList.add('show');
+}
+
+function newGame(remote) {
+  clearTimeout(aiTimer); aiTimer = null;
+  if (mode === 'online' && !remote) send({ type: 'new' });
+  S = startState(); hist = []; sel = null; legalFromSel = []; render();
+}
+
+function render() {
+  const info = status(S);
+  const kingSq = info.check ? findKing(S.board, S.turn) : -1;
+  const board = $('board');
+  board.innerHTML = '';
+
+  for (let v = 0; v < 64; v++) {
+    const s = flipped ? 63 - v : v;             // display index -> board square
+    const r = rowOf(s), c = colOf(s), p = S.board[s];
+    const el = document.createElement('div');
+    el.className = 'sq ' + ((r + c) % 2 ? 'dark' : 'light');
+    el.dataset.s = s;
+    if (S.last && (s === S.last.from || s === S.last.to)) el.classList.add('last');
+    if (s === sel) el.classList.add('sel');
+    if (s === kingSq) el.classList.add('check');
+    if (legalFromSel.some(m => m.to === s)) el.classList.add(p ? 'capture' : 'move');
+    if (p) {
+      const pc = document.createElement('span');
+      pc.className = 'piece ' + (p.c === 'w' ? 'white' : 'black');
+      pc.textContent = GLYPH[p.t];
+      pc.dataset.s = s;
+      el.appendChild(pc);
+    }
+    if (v % 8 === 0) { const t = document.createElement('i'); t.className = 'coord rk'; t.textContent = 8 - r; el.appendChild(t); }
+    if (v >= 56)     { const t = document.createElement('i'); t.className = 'coord fl'; t.textContent = FILES[c]; el.appendChild(t); }
+    board.appendChild(el);
+  }
+  renderSide(info);
+  if (view3D) render3D();
+}
+
+function renderSide(info) {
+  const banner = $('banner');
+  banner.textContent = info.text;
+  banner.className = info.over ? 'over' : info.check ? 'check' : '';
+
+  let turnText = info.over ? 'Game over' : (S.turn === 'w' ? 'White' : 'Black') + ' to move';
+  if (mode === 'ai' && aiTimer) turnText += ' (computer thinking...)';
+  if (mode === 'online' && !(dc && dc.readyState === 'open')) turnText = 'Waiting for opponent to connect';
+  $('turn').textContent = turnText;
+
+  const row = list => list.slice().sort((a, b) => VAL[b.t] - VAL[a.t])
+    .map(p => `<span class="cp ${p.c === 'w' ? 'white' : 'black'}">${GLYPH[p.t]}</span>`).join('');
+  $('capByW').innerHTML = row(S.captured.filter(p => p.c === 'b'));
+  $('capByB').innerHTML = row(S.captured.filter(p => p.c === 'w'));
+
+  const rows = [];
+  for (let i = 0; i < S.sans.length; i += 2)
+    rows.push(`<li><span>${i / 2 + 1}.</span> ${S.sans[i]} ${S.sans[i + 1] ?? ''}</li>`);
+  const list = $('moves');
+  list.innerHTML = rows.join('');
+  list.scrollTop = list.scrollHeight;
+}
+
+/* ----- Click input ----- */
+const boardEl = $('board');
+boardEl.addEventListener('click', e => {
+  if (suppressClick) { suppressClick = false; return; }   // ignore the click that ends a drag
+  const el = e.target.closest('.sq');
+  if (el) onSquare(+el.dataset.s);
+});
+
+/* ----- Drag with a mouse or a finger (pointer events work on both) ----- */
+const ghost = document.createElement('div');
+ghost.className = 'ghost';
+document.body.appendChild(ghost);
+let drag = null, suppressClick = false;
+
+boardEl.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  const pcEl = e.target.closest('.piece');
+  if (!pcEl || !canControl() || status(S).over) return;
+  const s = +pcEl.dataset.s;
+  if (!isOwn(s)) return;
+  drag = { from: s, moved: false, x: e.clientX, y: e.clientY, glyph: pcEl.textContent, c: S.board[s].c };
+  suppressClick = false;
+});
+
+document.addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (!drag.moved) {
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;   // small movement is still a tap
+    drag.moved = true;
+    sel = drag.from;
+    legalFromSel = legalMoves(S).filter(m => m.from === drag.from);
+    render();
+    ghost.textContent = drag.glyph;
+    ghost.className = 'ghost show ' + (drag.c === 'w' ? 'white' : 'black');
+  }
+  ghost.style.left = e.clientX + 'px';
+  ghost.style.top = e.clientY + 'px';
+});
+
+function endDrag(e) {
+  if (!drag) return;
+  const d = drag;
+  drag = null;
+  ghost.className = 'ghost';
+  if (!d.moved) return;                  // a plain tap: the click handler takes over
+  suppressClick = true;
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  const el = under && under.closest ? under.closest('.sq') : null;
+  if (el) tryMove(d.from, +el.dataset.s);
+  else { sel = null; legalFromSel = []; render(); }
+}
+document.addEventListener('pointerup', endDrag);
+document.addEventListener('pointercancel', () => { drag = null; ghost.className = 'ghost'; });
+
+/* ----- Buttons ----- */
+$('btnNew').onclick = () => newGame(false);
+$('btnUndo').onclick = () => {
+  if (!hist.length || mode === 'online') return;
+  clearTimeout(aiTimer); aiTimer = null;
+  S = hist.pop();
+  if (mode === 'ai' && S.turn === 'b' && hist.length) S = hist.pop();   // undo the computer's move too
+  sel = null; legalFromSel = []; render();
+};
+$('btnFlip').onclick = () => { flipped = !flipped; render(); };
+$('view3d').onchange = () => {
+  if ($('view3d').checked && typeof THREE === 'undefined') {
+    $('view3d').checked = false;
+    alert('3D view needs an internet connection to load the 3D library.');
+    return;
+  }
+  view3D = $('view3d').checked;
+  $('board').style.display = view3D ? 'none' : 'grid';
+  $('scene').style.display = view3D ? 'block' : 'none';
+  if (view3D) init3D();
+  render();
+};
+$('style3d').onchange = () => { style3 = $('style3d').value; render(); };
+$('mBright').oninput = () => {
+  brightness = +$('mBright').value;
+  $('brightVal').textContent = Math.round(brightness / 1.0 * 100) + '%';
+  if (R3) { R3.renderer.toneMappingExposure = brightness; render3D(); }
+};
+
+/* =====================================================================
+   GAME MODES: local, computer opponent, online
+   ===================================================================== */
+let mode = 'local';
+let level = +$('level').value;      // 1 easy, 2 medium, 3 hard
+let aiTimer = null;                 // pending computer move
+let pc = null, dc = null, myColor = null;   // WebRTC peer, data channel, our colour online
+let roomCode = null, pollTimer = null;      // room we are hosting, and the poll for a reply
+
+/* Can the person at this screen move the side to move? */
+function canControl() {
+  if (mode === 'ai') return S.turn === 'w';                       // human plays White
+  if (mode === 'online') return !!dc && dc.readyState === 'open' && myColor === S.turn;
+  return true;
+}
+
+/* ----- Computer opponent ----- */
+const SEARCH_MATE = 100000;
+
+/* Material in centipawns, plus a small bonus for pawns and minor pieces in the centre. */
+function evalBoard(b) {
+  let v = 0;
+  for (let s = 0; s < 64; s++) {
+    const p = b[s];
+    if (!p) continue;
+    const r = rowOf(s), c = colOf(s);
+    const centre = (r >= 2 && r <= 5 && c >= 2 && c <= 5) ? 8 : 0;
+    const bonus = (p.t === 'p' || p.t === 'n' || p.t === 'b') ? centre : 0;
+    const x = VAL[p.t] * 100 + bonus;
+    v += p.c === 'w' ? x : -x;
+  }
+  return v;
+}
+
+/* Captures first, so alpha-beta pruning works better. */
+function orderMoves(st, moves) {
+  const val = m => st.board[m.to] ? VAL[st.board[m.to].t] : 0;
+  moves.sort((x, y) => val(y) - val(x));
+}
+
+/* Minimax with alpha-beta pruning. Scores are from White's point of view. */
+function search(st, depth, a, b) {
+  const moves = legalMoves(st);
+  if (!moves.length)
+    return inCheck(st.board, st.turn) ? (st.turn === 'w' ? -(SEARCH_MATE + depth) : SEARCH_MATE + depth) : 0;
+  if (depth === 0) return evalBoard(st.board);
+  orderMoves(st, moves);
+  if (st.turn === 'w') {
+    let best = -Infinity;
+    for (const m of moves) {
+      best = Math.max(best, search(applyMove(st, m), depth - 1, a, b));
+      a = Math.max(a, best);
+      if (b <= a) break;
+    }
+    return best;
+  }
+  let best = Infinity;
+  for (const m of moves) {
+    best = Math.min(best, search(applyMove(st, m), depth - 1, a, b));
+    b = Math.min(b, best);
+    if (b <= a) break;
+  }
+  return best;
+}
+
+/* Easy: random legal move. Medium: 2-ply search. Hard: 3-ply search. */
+function aiPick(st, lvl) {
+  const moves = legalMoves(st);
+  if (lvl === 1) return moves[Math.floor(Math.random() * moves.length)];
+  const depth = lvl === 2 ? 2 : 3, sign = st.turn === 'w' ? 1 : -1;
+  orderMoves(st, moves);
+  let best = moves[0], bestV = -Infinity;
+  for (const m of moves) {
+    // Small random noise so the computer does not always repeat the same game.
+    const v = sign * search(applyMove(st, m), depth - 1, -Infinity, Infinity) + Math.random() * 5;
+    if (v > bestV) { bestV = v; best = m; }
+  }
+  return best;
+}
+
+function scheduleAI() {
+  if (mode !== 'ai' || S.turn !== 'b' || status(S).over) return;
+  aiTimer = setTimeout(() => {
+    aiTimer = null;
+    const m = aiPick(S, level);
+    if (m) commit(m, true);
+  }, 300);
+}
+
+/* ----- Online play: room codes through Supabase, then WebRTC between the two browsers -----
+   1. Host creates a room. Their connection offer is saved under a 4-letter code.
+   2. Friend types the code. Their reply is saved to the same room.
+   3. Host sees the reply and connects. Moves then travel directly between the two browsers. */
+const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const sbHeaders = { apikey: SB_KEY, 'Content-Type': 'application/json' };
+const sbUrl = q => `${SB_URL}/rest/v1/chess_rooms${q}`;
+
+const makeCode = () => Array.from({ length: 4 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
+const netMsg = t => { $('netMsg').textContent = t; };
+
+async function sbInsert(code, offer) {
+  return fetch(sbUrl(''), { method: 'POST', headers: { ...sbHeaders, Prefer: 'return=minimal' },
+    body: JSON.stringify({ code, offer }) });
+}
+async function sbGet(code) {
+  const r = await fetch(sbUrl(`?code=eq.${code}&select=offer,answer`), { headers: sbHeaders });
+  const rows = await r.json();
+  return rows[0] || null;
+}
+async function sbSetAnswer(code, answer) {
+  return fetch(sbUrl(`?code=eq.${code}`), { method: 'PATCH', headers: { ...sbHeaders, Prefer: 'return=minimal' },
+    body: JSON.stringify({ answer }) });
+}
+function sbDelete(code) {
+  return fetch(sbUrl(`?code=eq.${code}`), { method: 'DELETE', headers: sbHeaders }).catch(() => {});
+}
+
+function newPC() {
+  const p = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+  p.onconnectionstatechange = () => {
+    if (p.connectionState === 'failed' || p.connectionState === 'disconnected') netMsg('Connection lost.');
+  };
+  return p;
+}
+
+/* Wait until all network addresses are collected, so the saved description is complete. */
+function waitIce(p) {
+  return new Promise(res => {
+    if (p.iceGatheringState === 'complete') return res();
+    p.addEventListener('icegatheringstatechange', () => { if (p.iceGatheringState === 'complete') res(); });
+  });
+}
+
+function closeNet() {
+  clearInterval(pollTimer); pollTimer = null;
+  if (roomCode) { sbDelete(roomCode); roomCode = null; }
+  if (dc) dc.close();
+  if (pc) pc.close();
+  dc = pc = null;
+  myColor = null;
+  $('roomCode').textContent = '';
+}
+
+function send(obj) {
+  if (dc && dc.readyState === 'open') dc.send(JSON.stringify(obj));
+}
+
+function hookChannel(ch) {
+  dc = ch;
+  ch.onopen = () => {
+    $('roomCode').textContent = '';
+    netMsg('Connected. You play ' + (myColor === 'w' ? 'White' : 'Black') + '.');
+    flipped = myColor === 'b';
+    newGame(true);
+  };
+  ch.onclose = () => netMsg('Opponent disconnected.');
+  ch.onmessage = e => onNet(JSON.parse(e.data));
+}
+
+/* Apply a move or new-game message from the other player. */
+function onNet(msg) {
+  if (msg.type === 'move') {
+    const m = legalMoves(S).find(x => x.from === msg.from && x.to === msg.to && x.promo === msg.promo);
+    if (m) commit(m, true);
+  } else if (msg.type === 'new') {
+    newGame(true);
+  }
+}
+
+async function hostGame() {
+  closeNet();
+  pc = newPC();
+  myColor = 'w';
+  hookChannel(pc.createDataChannel('chess'));
+  await pc.setLocalDescription(await pc.createOffer());
+  await waitIce(pc);
+  for (let i = 0; i < 8 && !roomCode; i++) {        // retry if a random code is already taken
+    const code = makeCode();
+    const r = await sbInsert(code, pc.localDescription.sdp);
+    if (r.ok) roomCode = code;
+  }
+  if (!roomCode) return netMsg('Could not create a room. Check your connection and try again.');
+  $('roomCode').textContent = roomCode;
+  netMsg('Share this code with your friend. Waiting for them to join...');
+  pollTimer = setInterval(pollAnswer, 1500);
+}
+
+async function pollAnswer() {
+  if (!roomCode || !pc || pc.remoteDescription) return;
+  const row = await sbGet(roomCode).catch(() => null);
+  if (row && row.answer && !pc.remoteDescription) {
+    clearInterval(pollTimer); pollTimer = null;
+    await pc.setRemoteDescription({ type: 'answer', sdp: row.answer });
+    netMsg('Friend joined. Connecting...');
+    sbDelete(roomCode);
+    roomCode = null;
+  }
+}
+
+async function joinGame(input) {
+  const code = input.trim().toUpperCase();
+  if (code.length !== 4) return netMsg('Room codes have 4 letters or numbers.');
+  const row = await sbGet(code);
+  if (!row) return netMsg('No room with that code. Check it and try again.');
+  if (row.answer) return netMsg('That room is already full.');
+  closeNet();
+  pc = newPC();
+  myColor = 'b';
+  pc.ondatachannel = e => hookChannel(e.channel);
+  await pc.setRemoteDescription({ type: 'offer', sdp: row.offer });
+  await pc.setLocalDescription(await pc.createAnswer());
+  await waitIce(pc);
+  const r = await sbSetAnswer(code, pc.localDescription.sdp);
+  if (!r.ok) return netMsg('Could not join. The room may have just filled up.');
+  netMsg('Joined. Connecting...');
+}
+
+$('mode').onchange = () => {
+  mode = $('mode').value;
+  closeNet();
+  $('netBox').hidden = mode !== 'online';
+  flipped = false;
+  newGame(false);
+};
+$('level').onchange = () => { level = +$('level').value; };
+$('btnHost').onclick = () => hostGame().catch(e => netMsg('Error: ' + e.message));
+$('btnJoin').onclick = () => joinGame($('codeIn').value).catch(e => netMsg('Error: ' + e.message));
+$('codeIn').onkeydown = e => { if (e.key === 'Enter') $('btnJoin').click(); };
+
+/* =====================================================================
+   3D VIEW (three.js, loaded from cdnjs). Three piece models: Classic, Modern, Stone.
+   Each style has its own proportions and materials. Tap a square or piece to play.
+   Drag on the board to turn the camera.
+   ===================================================================== */
+let view3D = false, style3 = 'classic', R3 = null;
+let brightness = 0.6;   // exposure: lower is darker
+let orbitTheta = 0, orbitPhi = 0.75, dragStart = null;
+
+const SHAPES = {
+  classic: { w: 1.00, h: 1.00, rough: 0.5, metal: 0.0, light: 0xeedcb8, dark: 0xb07a4f, white: 0xf4ead8, black: 0x2a1d14 },
+  modern:  { w: 0.85, h: 1.10, rough: 0.2, metal: 0.4, light: 0xdfe6ee, dark: 0x5c7a99, white: 0xffffff, black: 0x34404f },
+  stone:   { w: 1.20, h: 0.90, rough: 0.95, metal: 0.0, light: 0xb9b3a2, dark: 0x6d675a, white: 0xd9d4c7, black: 0x4b4840 }
+};
+
+/* Turned profiles: [radius, height] from the base upwards. */
+const PROFILES = {
+  b: [[0.30,0.05],[0.24,0.12],[0.16,0.22],[0.13,0.34],[0.17,0.44],[0.21,0.52],[0.16,0.6],[0.11,0.7],[0.14,0.8],[0.2,0.9],[0.1,0.98],[0.0,1.02]],
+  q: [[0.30,0.05],[0.24,0.12],[0.15,0.24],[0.12,0.4],[0.16,0.6],[0.27,0.78],[0.22,0.9],[0.14,0.98],[0.2,1.0],[0.22,1.02],[0.0,1.02]],
+  k: [[0.30,0.05],[0.24,0.12],[0.15,0.24],[0.12,0.4],[0.16,0.6],[0.26,0.78],[0.2,0.9],[0.14,0.96],[0.18,0.99],[0.2,1.0],[0.0,1.0]],
+  r: [[0.30,0.05],[0.24,0.12],[0.18,0.22],[0.17,0.7],[0.2,0.82],[0.24,0.9],[0.24,0.93],[0.0,0.93]],
+  p: [[0.28,0.05],[0.25,0.1],[0.18,0.14],[0.12,0.28],[0.1,0.4],[0.18,0.48],[0.2,0.52],[0.1,0.56],[0.0,0.56]]
+};
+
+/* Knight: a horse head profile with a bevelled extrusion. Faces +x. */
+function knightGeometry() {
+  const sh = new THREE.Shape();
+  sh.moveTo(-0.32, 0.05);
+  sh.lineTo(0.32, 0.05);
+  sh.lineTo(0.3, 0.25);
+  sh.bezierCurveTo(0.34, 0.4, 0.44, 0.6, 0.42, 0.85);
+  sh.lineTo(0.36, 0.98);
+  sh.lineTo(0.22, 1.22);
+  sh.bezierCurveTo(0.12, 1.16, 0.02, 1.12, -0.06, 1.08);
+  sh.bezierCurveTo(-0.2, 1.02, -0.24, 0.94, -0.2, 0.82);
+  sh.bezierCurveTo(-0.26, 0.6, -0.3, 0.35, -0.32, 0.05);
+  const g = new THREE.ExtrudeGeometry(sh, {
+    depth: 0.2, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 3, curveSegments: 16
+  });
+  g.translate(0, 0, -0.1);
+  return g;
+}
+
+/* Builds one piece from several parts: plinth, body, rings, and the details that identify it. */
+function buildPiece(t, c, style) {
+  const sh = SHAPES[style];
+  const group = new THREE.Group();
+  const mat = pieceMat(c, style);
+  const dark = R3.darkMat;
+  const add = (geo, m, x = 0, y = 0, z = 0) => {
+    const mesh = new THREE.Mesh(geo, m);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    return mesh;
+  };
+  const ring = (r, tube, y) => {
+    const m = add(new THREE.TorusGeometry(r, tube, 14, 48), mat, 0, y, 0);
+    m.rotation.x = Math.PI / 2;
+    return m;
+  };
+  const turned = pts => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), 64);
+
+  // Plinth with a rounded rim
+  add(new THREE.CylinderGeometry(0.38, 0.42, 0.06, 64), mat, 0, 0.03, 0);
+  ring(0.38, 0.025, 0.06);
+
+  if (t === 'p') {
+    add(turned(PROFILES.p), mat);
+    ring(0.13, 0.03, 0.28);
+    ring(0.19, 0.025, 0.5);
+    add(new THREE.SphereGeometry(0.16, 40, 28), mat, 0, 0.7, 0);
+    ring(0.12, 0.02, 0.56);
+  } else if (t === 'n') {
+    // Horse head built from ellipsoids, a leaning neck, a mane, ears, and an eye
+    const sph = new THREE.SphereGeometry(1, 28, 20);
+    const ell = (x, y, z, sx, sy, sz, rz = 0, m = mat) => {
+      const e = add(sph, m, x, y, z);
+      e.scale.set(sx, sy, sz);
+      e.rotation.z = rz;
+      return e;
+    };
+    ell(0, 0.2, 0, 0.3, 0.2, 0.23);                          // base of the body
+    ell(0.04, 0.42, 0, 0.3, 0.26, 0.23, -0.2);               // chest
+    const neck = add(new THREE.CylinderGeometry(0.15, 0.25, 0.85, 32), mat, 0.16, 0.72, 0);
+    neck.rotation.z = -0.5;                                  // neck leans forward
+    for (let i = 0; i < 6; i++) {                            // mane along the crest
+      const u = i / 5;
+      ell(-0.08 + u * 0.2, 0.5 + u * 0.55, 0, 0.08, 0.12, 0.1, -0.5);
+    }
+    ell(0.3, 1.02, 0, 0.26, 0.18, 0.17, -0.55);              // skull
+    ell(0.5, 0.86, 0, 0.2, 0.12, 0.13, -0.6);                // muzzle
+    ell(0.44, 0.7, 0, 0.16, 0.08, 0.1, -0.4);                // jaw
+    for (const z of [-0.08, 0.08]) {                         // ears
+      const ear = add(new THREE.ConeGeometry(0.05, 0.22, 12), mat, 0.12, 1.28, z);
+      ear.rotation.z = 0.5;
+    }
+    ell(0.36, 1.06, 0.15, 0.035, 0.035, 0.035, 0, dark);     // eye
+    ell(0.62, 0.86, 0.07, 0.025, 0.02, 0.025, 0, dark);      // nostril
+    ring(0.3, 0.02, 0.08);
+  } else if (t === 'b') {
+    add(turned(PROFILES.b), mat);
+    ring(0.21, 0.03, 0.52);
+    ring(0.14, 0.025, 0.8);
+    add(new THREE.SphereGeometry(0.07, 24, 18), mat, 0, 1.08, 0);
+    add(new THREE.SphereGeometry(0.03, 12, 10), mat, 0, 1.16, 0);            // finial
+    add(new THREE.BoxGeometry(0.035, 0.2, 0.03), dark, 0, 0.9, 0.19).rotation.z = 0.6;   // mitre slit
+  } else if (t === 'r') {
+    add(turned(PROFILES.r), mat);
+    ring(0.24, 0.03, 0.9);
+    add(new THREE.CylinderGeometry(0.28, 0.28, 0.14, 48), mat, 0, 0.99, 0);
+    ring(0.28, 0.02, 1.06);
+    for (let i = 0; i < 8; i++) {                                           // battlements
+      const a = i * Math.PI / 4;
+      const m = add(new THREE.BoxGeometry(0.12, 0.16, 0.12), mat, Math.cos(a) * 0.23, 1.14, Math.sin(a) * 0.23);
+      m.rotation.y = -a;
+    }
+  } else if (t === 'q') {
+    add(turned(PROFILES.q), mat);
+    ring(0.27, 0.025, 0.78);
+    ring(0.22, 0.02, 0.9);
+    for (let i = 0; i < 8; i++) {                                           // crown points
+      const a = i * Math.PI / 4;
+      add(new THREE.SphereGeometry(0.055, 16, 12), mat, Math.cos(a) * 0.2, 1.06, Math.sin(a) * 0.2);
+      add(new THREE.ConeGeometry(0.04, 0.12, 12), mat, Math.cos(a) * 0.2, 1.16, Math.sin(a) * 0.2);
+    }
+    add(new THREE.SphereGeometry(0.09, 28, 20), mat, 0, 1.2, 0);
+  } else if (t === 'k') {
+    add(turned(PROFILES.k), mat);
+    ring(0.26, 0.03, 0.78);
+    add(new THREE.CylinderGeometry(0.2, 0.2, 0.08, 48), mat, 0, 1.0, 0);
+    ring(0.2, 0.025, 1.04);
+    add(new THREE.BoxGeometry(0.06, 0.32, 0.06), mat, 0, 1.22, 0);          // cross
+    add(new THREE.BoxGeometry(0.22, 0.06, 0.06), mat, 0, 1.26, 0);
+  }
+  group.scale.set(sh.w, sh.h, sh.w);
+  return group;
+}
+
+/* Each piece template is built once per style, colour and type, then cloned onto the board. */
+function pieceTemplate(t, c, style) {
+  const key = style + c + t;
+  if (!R3.tpl[key]) R3.tpl[key] = buildPiece(t, c, style);
+  return R3.tpl[key];
+}
+
+function pieceMat(c, style) {
+  const key = style + c;
+  if (!R3.mats[key]) {
+    const sh = SHAPES[style];
+    R3.mats[key] = new THREE.MeshPhysicalMaterial({ clearcoat: 0.8, clearcoatRoughness: 0.15, envMap: R3.env, envMapIntensity: 0.45,
+      color: c === 'w' ? sh.white : sh.black, roughness: sh.rough, metalness: sh.metal
+    });
+  }
+  return R3.mats[key];
+}
+
+/* ===================== ROOM AND TABLE =====================
+   Textures are drawn on canvases, so no image files are needed. */
+let seedR = 12345;
+const rnd = () => (seedR = (seedR * 16807) % 2147483647) / 2147483647;
+
+function makeTexture(w, h, draw, rx = 1, ry = 1) {
+  const cv = document.createElement('canvas');
+  cv.width = w; cv.height = h;
+  draw(cv.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(rx, ry);
+  t.anisotropy = 8;
+  t.encoding = THREE.sRGBEncoding;
+  return t;
+}
+
+function drawWood(ctx, w, h, base, planks) {
+  ctx.fillStyle = base; ctx.fillRect(0, 0, w, h);
+  const pw = w / planks;
+  for (let i = 0; i < planks; i++) {
+    ctx.globalAlpha = 0.08 + rnd() * 0.12;
+    ctx.fillStyle = rnd() > 0.5 ? '#000' : '#fff';
+    ctx.fillRect(i * pw, 0, pw, h);
+    ctx.globalAlpha = 0.5;
+    ctx.fillStyle = '#2a1608';
+    ctx.fillRect(i * pw, 0, 2, h);
+    for (let g = 0; g < 14; g++) {
+      ctx.globalAlpha = 0.1 + rnd() * 0.1;
+      ctx.strokeStyle = '#2a1608';
+      ctx.lineWidth = 1 + rnd() * 2;
+      const x0 = i * pw + rnd() * pw;
+      ctx.beginPath();
+      ctx.moveTo(x0, 0);
+      ctx.bezierCurveTo(x0 + (rnd() - 0.5) * 18, h * 0.3, x0 + (rnd() - 0.5) * 18, h * 0.7, x0 + (rnd() - 0.5) * 10, h);
+      ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawWallpaper(ctx, w, h) {
+  ctx.fillStyle = '#5b4a3a'; ctx.fillRect(0, 0, w, h);
+  for (let y = 0; y < h; y += 64) {
+    for (let x = ((y / 64) % 2) ? 32 : 0; x < w; x += 64) {
+      ctx.globalAlpha = 0.25; ctx.fillStyle = '#d9b77e';
+      ctx.beginPath(); ctx.arc(x + 32, y + 32, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.15; ctx.fillStyle = '#fff3d6';
+      ctx.beginPath(); ctx.arc(x + 32, y + 32, 4, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawRug(ctx, w, h) {
+  ctx.fillStyle = '#7a2b2b'; ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = '#d8b26a'; ctx.lineWidth = 14; ctx.strokeRect(20, 20, w - 40, h - 40);
+  ctx.lineWidth = 6; ctx.strokeRect(44, 44, w - 88, h - 88);
+  ctx.fillStyle = '#3b1c1c'; ctx.fillRect(70, 70, w - 140, h - 140);
+  ctx.fillStyle = '#d8b26a';
+  for (let x = 110; x < w - 100; x += 56) for (let y = 110; y < h - 100; y += 56) {
+    ctx.beginPath();
+    ctx.moveTo(x, y - 14); ctx.lineTo(x + 14, y); ctx.lineTo(x, y + 14); ctx.lineTo(x - 14, y);
+    ctx.fill();
+  }
+}
+
+function drawPainting(ctx, w, h) {
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, '#2e4a6b'); g.addColorStop(1, '#d89b5a');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#e9b872';
+  ctx.beginPath(); ctx.arc(w * 0.7, h * 0.35, h * 0.14, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#243a2a';
+  ctx.beginPath(); ctx.moveTo(0, h); ctx.lineTo(w * 0.3, h * 0.55); ctx.lineTo(w * 0.55, h); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(w * 0.4, h); ctx.lineTo(w * 0.8, h * 0.6); ctx.lineTo(w, h); ctx.fill();
+}
+
+/* Reflection map: a warm room-like environment, so glossy pieces and wood reflect something real. */
+function makeEnv(renderer) {
+  const pm = new THREE.PMREMGenerator(renderer);
+  const es = new THREE.Scene();
+  es.background = new THREE.Color(0x8a7a66);
+  es.add(new THREE.Mesh(new THREE.SphereGeometry(30, 32, 16),
+    new THREE.MeshBasicMaterial({ color: 0x9c8c78, side: THREE.BackSide })));
+  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(16, 10), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  ceiling.position.set(0, 14, 0);
+  ceiling.rotation.x = Math.PI / 2;
+  es.add(ceiling);
+  const win = new THREE.Mesh(new THREE.PlaneGeometry(10, 8), new THREE.MeshBasicMaterial({ color: 0xd8ecff }));
+  win.position.set(-14, 4, 0);
+  win.rotation.y = Math.PI / 2;
+  es.add(win);
+  const tex = pm.fromScene(es, 0.04).texture;
+  pm.dispose();
+  return tex;
+}
+
+function buildRoom(scene, env) {
+  const put = (geo, mat, x, y, z, cast = true) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.castShadow = cast;
+    m.receiveShadow = true;
+    scene.add(m);
+    return m;
+  };
+  const std = (map, rough = 0.8) => new THREE.MeshStandardMaterial({ map, roughness: rough, envMap: env, envMapIntensity: 0.25 });
+  // Wood with a bump map drawn from the same grain, so the planks look physically rough.
+  const woodMat = (base, planks, rep, rough) => {
+    const t = makeTexture(512, 512, (c, w, h) => drawWood(c, w, h, base, planks), rep, rep);
+    return new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 0.02, roughness: rough, envMap: env, envMapIntensity: 0.25 });
+  };
+  const FLOOR = -3.2, HALF = 24;
+  const trim = std(makeTexture(256, 256, (c, w, h) => drawWood(c, w, h, '#4a2c16', 4)), 0.5);
+
+  scene.add(new THREE.HemisphereLight(0xfff1dc, 0x3a2a1a, 0.2));
+  // Sunlight through the window, and a cool rim light for depth
+  const sun = new THREE.DirectionalLight(0xfff0d8, 0.25);
+  sun.position.set(-6, 10, -20);
+  scene.add(sun);
+  const rim = new THREE.DirectionalLight(0xbfd8ff, 0.12);
+  rim.position.set(-10, 6, 12);
+  scene.add(rim);
+
+  // Floor, rug, walls and rail
+  const floor = put(new THREE.PlaneGeometry(60, 60),
+    woodMat('#8a5a34', 10, 6, 0.55), 0, FLOOR, 0, false);
+  floor.rotation.x = -Math.PI / 2;
+  const rug = put(new THREE.PlaneGeometry(18, 12), std(makeTexture(512, 384, drawRug)), 0, FLOOR + 0.02, 0, false);
+  rug.rotation.x = -Math.PI / 2;
+
+  const wallMat = std(makeTexture(512, 512, drawWallpaper, 4, 4), 0.95);
+  put(new THREE.PlaneGeometry(60, 22), wallMat, 0, 8, -HALF, false);
+  put(new THREE.PlaneGeometry(60, 22), wallMat, -HALF, 8, 0, false).rotation.y = Math.PI / 2;
+  put(new THREE.PlaneGeometry(60, 22), wallMat, HALF, 8, 0, false).rotation.y = -Math.PI / 2;
+  put(new THREE.BoxGeometry(60, 4, 0.3), trim, 0, FLOOR + 2, -HALF + 0.2);             // wainscot
+  put(new THREE.BoxGeometry(60, 0.5, 0.5), trim, 0, 16.5, -HALF + 0.3);                 // rail
+
+  // Window with a bright view and mullions
+  put(new THREE.BoxGeometry(9.6, 9.6, 0.2), trim, 0, 6, -23.8);
+  const pane = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 7.6), new THREE.MeshBasicMaterial({ color: 0x6f8a9c }));
+  pane.position.set(0, 6, -23.65);
+  scene.add(pane);
+  put(new THREE.BoxGeometry(0.25, 7.6, 0.1), trim, 0, 6, -23.6);
+  put(new THREE.BoxGeometry(7.6, 0.25, 0.1), trim, 0, 6, -23.6);
+
+  // Two framed paintings
+  const painting = std(makeTexture(256, 192, drawPainting), 0.9);
+  for (const [x, y] of [[-9, 7], [9, 5]]) {
+    put(new THREE.BoxGeometry(5.6, 4.1, 0.2), trim, x, y, -23.8);
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 3.1), painting);
+    p.position.set(x, y, -23.65);
+    scene.add(p);
+  }
+
+  // Bookshelf on the left wall
+  const shelfZ = -8;
+  put(new THREE.BoxGeometry(1.4, 14, 8), trim, -23.3, 3.8, shelfZ);
+  const bookCols = ['#8b2b2b', '#2b4a7b', '#3e6b3a', '#c9a13b', '#5b3a6b', '#d6d0c0', '#2f2f2f'];
+  for (let row = 0; row < 4; row++) {
+    put(new THREE.BoxGeometry(1.4, 0.2, 8), trim, -23.3, FLOOR + row * 3.2, shelfZ);
+    for (let z = shelfZ - 3.6; z < shelfZ + 3.6;) {
+      const bw = 0.2 + rnd() * 0.15, bh = 2.0 + rnd() * 1.2;
+      if (rnd() < 0.9) {
+        put(new THREE.BoxGeometry(1.1, bh, bw),
+          new THREE.MeshStandardMaterial({ color: bookCols[Math.floor(rnd() * bookCols.length)], roughness: 0.7 }),
+          -23.25, FLOOR + 0.2 + row * 3.2 + bh / 2, z + bw / 2);
+      }
+      z += bw + 0.03;
+    }
+  }
+
+  // Potted plant and a brass floor lamp
+  put(new THREE.CylinderGeometry(0.9, 0.7, 1.6, 24),
+    new THREE.MeshStandardMaterial({ color: 0x9b4f2e, roughness: 0.9 }), -14, FLOOR + 0.8, 12);
+  const leaf = new THREE.MeshStandardMaterial({ color: 0x3f7a3a, roughness: 0.8 });
+  for (let i = 0; i < 16; i++) {
+    put(new THREE.SphereGeometry(0.6 + rnd() * 0.5, 14, 10), leaf,
+      -14 + (rnd() - 0.5) * 2.2, FLOOR + 2.6 + rnd() * 2.4, 12 + (rnd() - 0.5) * 2.2);
+  }
+  const brass = new THREE.MeshStandardMaterial({ color: 0xb8924a, metalness: 0.8, roughness: 0.3 });
+  put(new THREE.CylinderGeometry(0.7, 0.8, 0.2, 24), brass, 15, FLOOR + 0.1, 7);
+  put(new THREE.CylinderGeometry(0.07, 0.07, 9, 12), brass, 15, FLOOR + 4.5, 7);
+  put(new THREE.CylinderGeometry(1.1, 1.6, 1.8, 24, 1, true),
+    new THREE.MeshStandardMaterial({ color: 0xf2e1b8, emissive: 0xffc070, emissiveIntensity: 0.6, side: THREE.DoubleSide }),
+    15, FLOOR + 9.2, 7, false);
+  const lamp = new THREE.PointLight(0xffc27a, 0.5, 60, 1.5);
+  lamp.position.set(15, FLOOR + 8.5, 7);
+  scene.add(lamp);
+
+  // The table under the board: top, apron and four tapered legs
+  const tableWood = woodMat('#6b4424', 6, 2, 0.4);
+  put(new THREE.BoxGeometry(14, 0.3, 14), tableWood, 0, -0.25, 0);
+  put(new THREE.BoxGeometry(13.2, 0.6, 0.35), tableWood, 0, -0.7, 6.6);
+  put(new THREE.BoxGeometry(13.2, 0.6, 0.35), tableWood, 0, -0.7, -6.6);
+  put(new THREE.BoxGeometry(0.35, 0.6, 13.2), tableWood, 6.6, -0.7, 0);
+  put(new THREE.BoxGeometry(0.35, 0.6, 13.2), tableWood, -6.6, -0.7, 0);
+  for (const x of [-6.2, 6.2]) for (const z of [-6.2, 6.2]) {
+    put(new THREE.CylinderGeometry(0.3, 0.42, 2.2, 20), tableWood, x, -2.1, z);
+  }
+}
+
+function init3D() {
+  if (R3) return;
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = brightness;
+  const env = makeEnv(renderer);
+  $('scene').appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x241d18);
+  scene.fog = new THREE.Fog(0x241d18, 40, 90);
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 120);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.3));
+  const key = new THREE.DirectionalLight(0xffffff, 0.5);
+  key.position.set(3, 10, 6);
+  key.castShadow = true;
+  key.shadow.mapSize.set(4096, 4096);
+  Object.assign(key.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 60 });
+  key.shadow.bias = -0.0005;
+  scene.add(key);
+  buildRoom(scene, env);
+
+  const squares = [], boxGeo = new THREE.BoxGeometry(1, 0.2, 1);
+  for (let s = 0; s < 64; s++) {
+    const m = new THREE.Mesh(boxGeo, new THREE.MeshPhysicalMaterial({ roughness: 0.35, clearcoat: 0.3, envMap: env, envMapIntensity: 0.2 }));
+    m.userData.s = s;
+    m.receiveShadow = true;
+    scene.add(m);
+    squares[s] = m;
+  }
+  const pieces = new THREE.Group();
+  scene.add(pieces);
+  R3 = { renderer, scene, camera, squares, pieces, env, tpl: {}, mats: {}, darkMat: new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.4 }) };
+
+  const el = renderer.domElement;
+  el.addEventListener('pointerdown', e => { dragStart = { x: e.clientX, y: e.clientY, moved: false }; });
+  el.addEventListener('pointermove', e => {
+    if (!dragStart || !(e.buttons & 1)) return;
+    const dx = e.clientX - dragStart.x, dy = e.clientY - dragStart.y;
+    if (Math.abs(dx) + Math.abs(dy) > 4) dragStart.moved = true;
+    orbitTheta -= dx * 0.01;
+    orbitPhi = Math.min(1.3, Math.max(0.25, orbitPhi + dy * 0.008));
+    dragStart.x = e.clientX; dragStart.y = e.clientY;
+    render3D();
+  });
+  el.addEventListener('click', e => {
+    const wasDrag = dragStart && dragStart.moved;
+    dragStart = null;
+    if (wasDrag) return;                       // a turn of the camera is not a move
+    const rect = el.getBoundingClientRect();
+    const ndc = new THREE.Vector2(
+      ((e.clientX - rect.left) / rect.width) * 2 - 1,
+      -((e.clientY - rect.top) / rect.height) * 2 + 1);
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(ndc, camera);
+    const hits = ray.intersectObjects([...squares, ...pieces.children], true);
+    if (hits.length) onSquare(hits[0].object.userData.s);
+  });
+}
+
+function render3D() {
+  if (!R3) return;
+  const { renderer, camera, squares, pieces } = R3;
+  const w = $('scene').clientWidth || 480;
+  renderer.setSize(w, w, false);
+
+  // Camera orbits the board. Black's side is seen when the board is flipped.
+  const th = (flipped ? Math.PI : 0) + orbitTheta, dist = 22;
+  camera.position.set(dist * Math.sin(th) * Math.cos(orbitPhi),
+                      dist * Math.sin(orbitPhi),
+                      dist * Math.cos(th) * Math.cos(orbitPhi));
+  camera.lookAt(0, 0.3, 0);
+
+  // Squares: colours show the selection, the last move, legal targets, and check.
+  const sh = SHAPES[style3], info = status(S);
+  const kingSq = info.check ? findKing(S.board, S.turn) : -1;
+  for (let s = 0; s < 64; s++) {
+    const r = rowOf(s), c = colOf(s);
+    let col = (r + c) % 2 === 0 ? sh.light : sh.dark;
+    if (S.last && (s === S.last.from || s === S.last.to)) col = 0xd7c24a;
+    if (legalFromSel.some(m => m.to === s)) col = 0x3aa35a;
+    if (s === sel) col = 0xf7ec5a;
+    if (s === kingSq) col = 0xe0443e;
+    squares[s].position.set(c - 3.5, 0, r - 3.5);
+    squares[s].material.color.setHex(col);
+  }
+
+  // Pieces are rebuilt from the current position (the geometry and materials are cached).
+  pieces.clear();
+  for (let s = 0; s < 64; s++) {
+    const p = S.board[s];
+    if (!p) continue;
+    const g = pieceTemplate(p.t, p.c, style3).clone();
+    g.position.set(colOf(s) - 3.5, 0.1, rowOf(s) - 3.5);
+    g.traverse(o => { o.userData.s = s; });
+    pieces.add(g);
+  }
+  renderer.render(R3.scene, camera);
+}
+
+/* ===================== MAIN MENU ===================== */
+function showPage(id) {
+  for (const p of ['mainMenu', 'aiPage', 'settingsPage', 'helpPage']) $(p).hidden = p !== id;
+}
+function openMenu() { showPage('mainMenu'); $('menu').classList.add('show'); }
+function closeMenu() { $('menu').classList.remove('show'); }
+
+/* Starts a game with the chosen mode, using the existing controls so all the logic stays in one place. */
+function startGame(m, lvl) {
+  $('mode').value = m;
+  $('mode').dispatchEvent(new Event('change'));
+  if (lvl) { $('level').value = lvl; $('level').dispatchEvent(new Event('change')); }
+  $('view3d').checked = $('mBoard').value === '3d';
+  $('view3d').dispatchEvent(new Event('change'));
+  $('style3d').value = $('mStyle').value;
+  $('style3d').dispatchEvent(new Event('change'));
+  $('btnResume').hidden = false;
+  closeMenu();
+}
+
+document.querySelectorAll('[data-page]').forEach(b => { b.onclick = () => showPage(b.dataset.page); });
+document.querySelectorAll('[data-start]').forEach(b => { b.onclick = () => startGame(b.dataset.start, b.dataset.level); });
+$('btnResume').onclick = closeMenu;
+$('btnMenu').onclick = openMenu;
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if ($('menu').classList.contains('show')) closeMenu(); else openMenu();
+});
+
+newGame(false);
+</script>
+</body>
+</html>
