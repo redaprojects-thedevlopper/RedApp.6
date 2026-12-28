@@ -9,7 +9,7 @@
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;background:radial-gradient(circle at top,#3a2f27,var(--bg));color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;align-items:center;justify-content:center;padding:20px}
 .wrap{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start;justify-content:center;width:100%;max-width:1000px}
-#boardWrap{width:min(92vw,88vh,560px)}
+#boardWrap{width:min(94vw,94vh,820px)}
 #board{display:grid;grid-template-columns:repeat(8,1fr);border:12px solid var(--frame);border-radius:8px;box-shadow:0 18px 40px rgba(0,0,0,.45);user-select:none;touch-action:none;transition:transform .4s}
 .sq{position:relative;aspect-ratio:1;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:clamp(22px,6.2vw,50px);line-height:1}
 .light{background:var(--light)}
@@ -34,7 +34,7 @@ body{margin:0;min-height:100vh;background:radial-gradient(circle at top,#3a2f27,
 .v3d #board{transform:perspective(900px) rotateX(38deg);box-shadow:0 34px 40px rgba(0,0,0,.55)}
 .v3d .sq{transform-style:preserve-3d}
 .v3d .piece{display:inline-block;transform:translateZ(16px);text-shadow:1px 1px 0 #666,2px 2px 0 #555,3px 3px 0 #444,4px 4px 0 #333,5px 6px 4px rgba(0,0,0,.6)}
-.panel{width:min(320px,92vw);background:var(--panel);border-radius:14px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.panel{max-height:94vh;overflow:auto;width:min(320px,92vw);background:var(--panel);border-radius:14px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
 #banner{min-height:24px;font-weight:700;color:#ffd27a;margin-bottom:6px}
 #banner.check{color:#ff7b74}
 #banner.over{color:#9fe0a5;font-size:17px}
@@ -70,6 +70,56 @@ h3{margin:6px 0;font-size:14px;color:var(--muted);text-transform:uppercase;lette
 .menu-card label{display:grid;gap:6px;text-align:left;color:var(--muted);font-size:13px}
 .menu-card select{padding:10px;border-radius:10px;background:#1f1b18;color:var(--text);border:1px solid #4a3c33;font-size:15px;width:100%}
 .help{text-align:left;color:var(--text);font-size:14px;line-height:1.6;margin:0 0 6px}
+.bar{height:10px;background:#1f1b18;border-radius:6px;overflow:hidden;margin:8px 0 12px}
+.bar span{display:block;height:100%;background:linear-gradient(#e0b45c,#a57a2e)}
+#botList small{font-weight:normal;color:#e8dcc8;opacity:.8}
+#menu{background:linear-gradient(-45deg,#2a1d15,#1a1310,#3a2a1e,#15100c);background-size:400% 400%;animation:menuShift 18s ease infinite}
+@keyframes menuShift{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+#floaters{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#floaters span{position:absolute;bottom:-80px;color:rgba(230,200,140,.12);animation:floatUp 14s linear infinite}
+@keyframes floatUp{to{transform:translateY(-120vh) rotate(40deg)}}
+.menu-card{position:relative;background:rgba(44,38,34,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(232,200,140,.25)}
+.menu-card h1{background:linear-gradient(90deg,#f7d98b,#d9a14e,#f7d98b);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none}
+.menu-card .page>button{display:flex;align-items:center;justify-content:center;gap:10px;transition:transform .15s,background .15s}
+.menu-card .page>button:hover{transform:translateY(-2px);background:#5d4c40}
+.bot{display:flex!important;align-items:center;gap:12px;text-align:left;padding:10px 12px!important}
+.bot b{display:block;font-size:15px}
+.bot small{display:block;opacity:.8;font-size:12px}
+.av{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:20px;color:#fff;box-shadow:inset 0 -3px 0 rgba(0,0,0,.25),0 4px 10px rgba(0,0,0,.35)}
+/* Wide screens and full screen: the board takes what is left beside the panel, so the buttons stay visible */
+@media (min-width:900px){
+  body{padding:12px}
+  .wrap{flex-wrap:nowrap;gap:20px}
+  #boardWrap{width:min(92vh,calc(100vw - 360px),820px)}
+}
+/* Full screen: the play area fills the screen, and the panel floats over its right edge */
+body.fs{padding:0;overflow:hidden;background:#000}
+body.fs .wrap{max-width:none;width:100vw;height:100vh;gap:0;justify-content:center;align-items:center}
+body.fs #boardWrap{width:100vw;height:100vh;display:flex;align-items:center;justify-content:center}
+body.fs #board{width:min(100vw,100vh)}
+body.fs #scene{width:100vw;height:100vh;aspect-ratio:auto;border-radius:0;box-shadow:none}
+body.fs #scene canvas{width:100%;height:100%}
+body.fs .panel{position:fixed;right:12px;top:12px;width:270px;max-height:calc(100vh - 24px);opacity:.93;z-index:5}
+.sq .piece{display:inline-block}
+.hint{outline:4px solid #4fc3f7;outline-offset:-4px}
+#coach{min-height:40px;font-size:13px;color:#e8dcc8;background:rgba(0,0,0,.18);border-radius:8px;padding:8px 10px;margin-bottom:10px;line-height:1.4}
+#tutorial{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);align-items:center;justify-content:center;z-index:40;padding:16px}
+#tutorial.show{display:flex}
+.tutCard{background:var(--panel);border:1px solid #4a3c33;border-radius:16px;padding:22px;width:min(420px,92vw);color:var(--text);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.tutCard h2{margin:0 0 10px;font-family:Georgia,serif;font-weight:normal;color:#f3d9a4}
+.tutNav{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:16px}
+.tutCard button{padding:8px 14px;border-radius:8px;background:#4a3c33;color:var(--text);border:0;cursor:pointer}
+.tutCard button:disabled{opacity:.4;cursor:default}
+.tutCard .primary{background:linear-gradient(#b8864b,#8a5e2e)}
+.tutX{margin-top:12px;width:100%}
+.sq .piece::after{content:attr(data-v);position:absolute;top:-2px;right:-3px;font:700 10px system-ui,sans-serif;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:0 4px;line-height:14px;pointer-events:none}
+body.nov .piece::after{display:none}
+.cp small{font-size:10px;opacity:.75;margin-left:1px;vertical-align:super}
+#material{font-size:13px;color:#e8dcc8;margin:4px 0 8px}
+.nagbadge{position:absolute;top:-6px;left:-6px;z-index:2;font:800 12px system-ui,sans-serif;color:#fff;padding:1px 6px;border-radius:8px;box-shadow:0 2px 6px rgba(0,0,0,.45);pointer-events:none;letter-spacing:.02em}
+#result{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);align-items:center;justify-content:center;z-index:45;padding:16px}
+#result.show{display:flex}
+.rbadge{display:inline-block;color:#fff;font:800 12px system-ui,sans-serif;padding:1px 6px;border-radius:8px;margin:3px 0}
 @media (max-width:640px){body{padding:10px}.wrap{gap:14px}.panel{padding:14px}}
 #promo{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);align-items:center;justify-content:center;gap:14px;z-index:9}
 #promo.show{display:flex}
@@ -82,33 +132,56 @@ h3{margin:6px 0;font-size:14px;color:var(--muted);text-transform:uppercase;lette
   <aside class="panel">
     <div id="banner"></div>
     <div id="turn"></div>
+    <div id="coinLine" class="cap" style="margin-bottom:10px"></div>
     <div class="cap"><span>Captured by White</span><span id="capByW"></span></div>
     <div class="cap"><span>Captured by Black</span><span id="capByB"></span></div>
+    <div id="material" class="cap"></div>
     <div class="mode">
       <select id="mode"><option value="local">Local (2 players)</option><option value="ai">vs Computer</option><option value="online">Online (room code)</option></select>
-      <select id="level"><option value="1">Easy</option><option value="2" selected>Medium</option><option value="3">Hard</option></select>
+      <select id="level"></select>
     </div>
     <div id="netBox" hidden>
       <p id="netMsg">Create a room to get a 4-letter code, or type your friend's code to join.</p>
       <div id="roomCode"></div>
       <button id="btnHost">Create room</button>
       <div class="joinRow"><input id="codeIn" maxlength="4" placeholder="CODE" autocomplete="off"><button id="btnJoin">Join</button></div>
+      <video id="localVideo" muted playsinline autoplay style="display:none;width:100%;border-radius:8px;margin-top:8px"></video>
+      <div class="joinRow"><button id="btnMic">🎤 Mic on</button><button id="btnCam">📷 Camera on</button></div>
     </div>
-    <div class="tog"><label><input type="checkbox" id="view3d"> 3D view</label><select id="style3d"><option value="classic">Classic</option><option value="modern">Modern</option><option value="stone">Stone</option></select></div>
+    <div class="tog"><label><input type="checkbox" id="view3d"> 3D view</label><select id="style3d"><option value="classic">Classic</option><option value="modern">Modern</option><option value="stone">Stone</option></select><label><input type="checkbox" id="fpv"> First person</label><label><input type="checkbox" id="camOn"> Camera in face</label><label><input type="checkbox" id="learn"> Learn mode</label><label><input type="checkbox" id="showVals" checked> Piece values</label></div>
+    <div id="coach"></div>
     <div class="btns">
       <button id="btnNew">New Game</button>
       <button id="btnUndo">Undo Move</button>
       <button id="btnFlip">Flip Board</button>
       <button id="btnMenu">Menu</button>
+      <button id="btnFull">Full screen</button>
+      <button id="btnHint">Hint</button>
+      <button id="btnTut">Tutorial</button>
+      <button id="btnHelp">Help</button>
     </div>
     <h3>Moves</h3>
     <ol id="moves"></ol>
   </aside>
 </div>
 <div id="promo"></div>
+<div id="result"><div class="tutCard">
+  <h2 id="resultTitle"></h2>
+  <div id="resultBody"></div>
+  <div class="tutNav"><button id="resultClose">Close</button><button id="resultNew" class="primary">New game</button></div>
+</div></div>
+<div id="tutorial"><div class="tutCard">
+  <h2 id="tutTitle"></h2>
+  <p class="help" id="tutText"></p>
+  <div class="tutNav"><button id="tutPrev">Back</button><span id="tutCount"></span><button id="tutNext" class="primary">Next</button></div>
+  <button id="tutClose" class="tutX">Close</button>
+</div></div>
+<video id="remoteVideo" playsinline autoplay style="display:none"></video>
+<audio id="remoteAudio" autoplay></audio>
 
 <!-- Main menu -->
 <div id="menu" class="show">
+  <div id="floaters"></div>
   <div class="menu-card">
     <h1>Chess</h1>
     <p class="sub">Choose how you want to play</p>
@@ -117,16 +190,16 @@ h3{margin:6px 0;font-size:14px;color:var(--muted);text-transform:uppercase;lette
       <button class="primary" data-page="aiPage">Play vs Computer</button>
       <button data-start="local">Two players (this PC)</button>
       <button data-start="online">Play online (room code)</button>
+      <button id="btnTutMenu">Tutorial</button>
+      <button data-page="profilePage">My profile</button>
       <button data-page="settingsPage">Settings</button>
       <button data-page="helpPage">How to play</button>
       <button id="btnResume" hidden>Resume game</button>
     </div>
 
     <div id="aiPage" class="page" hidden>
-      <h2>Choose a difficulty</h2>
-      <button class="primary" data-start="ai" data-level="1">Easy</button>
-      <button class="primary" data-start="ai" data-level="2">Medium</button>
-      <button class="primary" data-start="ai" data-level="3">Hard</button>
+      <h2>Choose your opponent</h2>
+      <div id="botList" class="page"></div>
       <button data-page="mainMenu">Back</button>
     </div>
 
@@ -138,10 +211,20 @@ h3{margin:6px 0;font-size:14px;color:var(--muted);text-transform:uppercase;lette
       <label>Brightness <span id="brightVal">60%</span>
         <input type="range" id="mBright" min="0.2" max="1.4" step="0.05" value="0.6">
       </label>
+      <label>Theme
+        <select id="mTheme"><option value="classic">Classic wood</option><option value="ocean">Ocean</option><option value="marble">Marble</option><option value="forest">Forest</option></select>
+      </label>
       <label>Piece style
         <select id="mStyle"><option value="classic">Classic</option><option value="modern">Modern</option><option value="stone">Stone</option></select>
       </label>
       <p class="help">Settings apply the next time you start a game from this menu.</p>
+      <button data-page="mainMenu">Back</button>
+    </div>
+
+    <div id="profilePage" class="page" hidden>
+      <h2>My profile</h2>
+      <div id="profileBox"></div>
+      <p class="help">Coins and rank are saved in this browser.</p>
       <button data-page="mainMenu">Back</button>
     </div>
 
@@ -151,7 +234,11 @@ h3{margin:6px 0;font-size:14px;color:var(--muted);text-transform:uppercase;lette
       <p class="help"><b>Goal:</b> checkmate the king so it cannot escape capture.</p>
       <p class="help"><b>3D view:</b> drag on the board to turn the camera.</p>
       <p class="help"><b>Online:</b> one player creates a room and shares the 4-letter code. The other types it in and joins.</p>
-      <p class="help"><b>Keys:</b> press Esc to open or close this menu.</p>
+      <p class="help"><b>Keys:</b></p>
+      <p class="help">Esc: open or close the menu. Arrow keys: turn the 3D camera. + and -: zoom. Right mouse drag: turn the camera.</p>
+      <p class="help"><b>Learn mode:</b> turn it on in the panel to get a short explanation of every move.</p>
+      <p class="help"><b>Move ratings:</b> !! brilliant, ! good, ?! dubious, ? mistake, ?? blunder.</p>
+      <p class="help"><b>Hint:</b> shows a good move, with the piece and the squares to use.</p>
       <button data-page="mainMenu">Back</button>
     </div>
   </div>
@@ -175,6 +262,8 @@ const SB_KEY = 'sb_publishable_Z_qe68ftziSd5phGNdB_WA_kSP_NQnn';
 const FILES = 'abcdefgh';
 const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 const GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
+const VAL_LABEL = { p: '1', n: '3', b: '3', r: '5', q: '9', k: 'K' };   // piece values
+const NAG_COLOR = { '??': '#c8202f', '?': '#f2640f', '?!': '#d9962b', '!?': '#2a9d8f', '!': '#1fa34a', '!!': '#16b5e6' };
 const KN = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
 const ALL8 = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
 const DIAG = [[-1,-1],[-1,1],[1,-1],[1,1]];
@@ -194,7 +283,7 @@ function startState() {
     board[48 + c] = { t: 'p', c: 'w' };    board[56 + c] = { t: back[c], c: 'w' };
   }
   const st = { board, turn: 'w', castle: { wK: 1, wQ: 1, bK: 1, bQ: 1 },
-               ep: null, half: 0, last: null, captured: [], sans: [], keys: [] };
+               ep: null, half: 0, last: null, captured: [], sans: [], nags: [], keys: [] };
   st.keys.push(keyOf(st));
   return st;
 }
@@ -417,6 +506,7 @@ function play(st, m) {
   const text = san(st, m);
   const n = applyMove(st, m);
   n.sans = [...st.sans, text];
+  n.nags = [...(st.nags || []), annotate(st, m)];
   n.keys = [...st.keys, keyOf(n)];
   return n;
 }
@@ -456,11 +546,18 @@ function onSquare(s) {
 
 /* Make a move. `remote` is true when it came from the other player or from the computer. */
 function commit(m, remote) {
+  if (learnMode) coach(explain(m, S));
+  hint = null;
+  pendingAnim = { from: m.from, to: m.to };
+  pieceAnim = { from: m.from, to: m.to, t0: performance.now() };
   hist.push(S);
   S = play(S, m);
   if (!remote && mode === 'online') send({ type: 'move', from: m.from, to: m.to, promo: m.promo });
+  if (remote && mode === 'ai') botHandMove(m);
   sel = null; legalFromSel = [];
   render();
+  checkGameEnd();
+  checkResult();
   scheduleAI();
 }
 
@@ -485,10 +582,12 @@ function openPromo(color) {
 function newGame(remote) {
   clearTimeout(aiTimer); aiTimer = null;
   if (mode === 'online' && !remote) send({ type: 'new' });
+  gameNo++;
   S = startState(); hist = []; sel = null; legalFromSel = []; render();
 }
 
 function render() {
+  if (!S) return;                              // nothing to draw until a game has started
   const info = status(S);
   const kingSq = info.check ? findKing(S.board, S.turn) : -1;
   const board = $('board');
@@ -501,6 +600,7 @@ function render() {
     el.className = 'sq ' + ((r + c) % 2 ? 'dark' : 'light');
     el.dataset.s = s;
     if (S.last && (s === S.last.from || s === S.last.to)) el.classList.add('last');
+    if (hint && (s === hint.from || s === hint.to)) el.classList.add('hint');
     if (s === sel) el.classList.add('sel');
     if (s === kingSq) el.classList.add('check');
     if (legalFromSel.some(m => m.to === s)) el.classList.add(p ? 'capture' : 'move');
@@ -508,12 +608,34 @@ function render() {
       const pc = document.createElement('span');
       pc.className = 'piece ' + (p.c === 'w' ? 'white' : 'black');
       pc.textContent = GLYPH[p.t];
+      pc.dataset.v = VAL_LABEL[p.t];
       pc.dataset.s = s;
       el.appendChild(pc);
+    }
+    if (s === S.last?.to && S.nags && S.nags.length) {        // rating of the move just made
+      const nag = S.nags[S.nags.length - 1];
+      if (nag) {
+        const badge = document.createElement('span');
+        badge.className = 'nagbadge';
+        badge.textContent = nag;
+        badge.style.background = NAG_COLOR[nag];
+        el.appendChild(badge);
+      }
     }
     if (v % 8 === 0) { const t = document.createElement('i'); t.className = 'coord rk'; t.textContent = 8 - r; el.appendChild(t); }
     if (v >= 56)     { const t = document.createElement('i'); t.className = 'coord fl'; t.textContent = FILES[c]; el.appendChild(t); }
     board.appendChild(el);
+  }
+  if (pendingAnim) {                                  // glide the moved piece from its old square
+    const a = pendingAnim;
+    pendingAnim = null;
+    const fromEl = board.querySelector(`[data-s="${a.from}"]`), toEl = board.querySelector(`[data-s="${a.to}"]`);
+    const piece = toEl && toEl.querySelector('.piece');
+    if (fromEl && piece) {
+      const r1 = fromEl.getBoundingClientRect(), r2 = toEl.getBoundingClientRect();
+      piece.animate([{ transform: `translate(${r1.left - r2.left}px, ${r1.top - r2.top}px)` }, { transform: 'translate(0, 0)' }],
+        { duration: 240, easing: 'ease-out' });
+    }
   }
   renderSide(info);
   if (view3D) render3D();
@@ -528,15 +650,20 @@ function renderSide(info) {
   if (mode === 'ai' && aiTimer) turnText += ' (computer thinking...)';
   if (mode === 'online' && !(dc && dc.readyState === 'open')) turnText = 'Waiting for opponent to connect';
   $('turn').textContent = turnText;
+  $('coinLine').textContent = coinText();
 
   const row = list => list.slice().sort((a, b) => VAL[b.t] - VAL[a.t])
-    .map(p => `<span class="cp ${p.c === 'w' ? 'white' : 'black'}">${GLYPH[p.t]}</span>`).join('');
+    .map(p => `<span class="cp ${p.c === 'w' ? 'white' : 'black'}">${GLYPH[p.t]}<small>${VAL_LABEL[p.t]}</small></span>`).join('');
+  const byWhite = S.captured.filter(p => p.c === 'b').reduce((a, p) => a + VAL[p.t], 0);
+  const byBlack = S.captured.filter(p => p.c === 'w').reduce((a, p) => a + VAL[p.t], 0);
+  const adv = byWhite - byBlack;
+  $('material').textContent = adv === 0 ? 'Material: even' : `Material: ${adv > 0 ? 'White' : 'Black'} +${Math.abs(adv)}`;
   $('capByW').innerHTML = row(S.captured.filter(p => p.c === 'b'));
   $('capByB').innerHTML = row(S.captured.filter(p => p.c === 'w'));
 
   const rows = [];
   for (let i = 0; i < S.sans.length; i += 2)
-    rows.push(`<li><span>${i / 2 + 1}.</span> ${S.sans[i]} ${S.sans[i + 1] ?? ''}</li>`);
+    rows.push(`<li><span>${i / 2 + 1}.</span> ${S.sans[i]}${S.nags[i] || ''} ${S.sans[i + 1] ?? ''}${S.nags[i + 1] || ''}</li>`);
   const list = $('moves');
   list.innerHTML = rows.join('');
   list.scrollTop = list.scrollHeight;
@@ -619,6 +746,17 @@ $('view3d').onchange = () => {
   render();
 };
 $('style3d').onchange = () => { style3 = $('style3d').value; render(); };
+$('fpv').onchange = () => { pov = $('fpv').checked ? 'fp' : 'third'; render(); };
+$('camOn').onchange = async () => {
+  if ($('camOn').checked) {
+    const st = await ensureMedia();
+    if (!st) { $('camOn').checked = false; return; }
+    st.getVideoTracks().forEach(t => { t.enabled = true; });
+  } else if (localStream) {
+    localStream.getVideoTracks().forEach(t => { t.enabled = false; });
+  }
+  refreshFaces();
+};
 $('mBright').oninput = () => {
   brightness = +$('mBright').value;
   $('brightVal').textContent = Math.round(brightness / 1.0 * 100) + '%';
@@ -629,7 +767,7 @@ $('mBright').oninput = () => {
    GAME MODES: local, computer opponent, online
    ===================================================================== */
 let mode = 'local';
-let level = +$('level').value;      // 1 easy, 2 medium, 3 hard
+let level = 0;                        // index into BOTS
 let aiTimer = null;                 // pending computer move
 let pc = null, dc = null, myColor = null;   // WebRTC peer, data channel, our colour online
 let roomCode = null, pollTimer = null;      // room we are hosting, and the poll for a reply
@@ -644,16 +782,31 @@ function canControl() {
 /* ----- Computer opponent ----- */
 const SEARCH_MATE = 100000;
 
-/* Material in centipawns, plus a small bonus for pawns and minor pieces in the centre. */
+/* ===================== BOTS (six opponents with different styles) ===================== */
+const BOTS = [
+  { name: 'Pawn Pusher', color: '#c9a13b', desc: 'Easy. Loves pushing pawns, makes mistakes.', depth: 1, noise: 25, think: 900, blunder: 0.25, style: { center: 4, advance: 6, king: 0 } },
+  { name: 'Knight Rider', color: '#4a7bb5', desc: 'Easy. Jumps into the action.', depth: 1, noise: 12, think: 1200, blunder: 0.15, style: { center: 12, advance: 2, king: 0 } },
+  { name: 'The Tactician', color: '#6b8e4e', desc: 'Medium. Looks two moves ahead.', depth: 2, noise: 6, think: 1500, blunder: 0.06, style: { center: 8, advance: 2, king: 10 } },
+  { name: 'The Fortress', color: '#8a6a4f', desc: 'Medium. Defends and keeps the king safe.', depth: 2, noise: 4, think: 1800, blunder: 0.05, style: { center: 2, advance: -3, king: 40 } },
+  { name: 'The Attacker', color: '#b5483b', desc: 'Hard. Presses forward aggressively.', depth: 3, noise: 8, think: 2000, blunder: 0.02, style: { center: 10, advance: 8, king: 0 } },
+  { name: 'Grandmaster', color: '#5b4b8a', desc: 'Hardest. Deepest search, almost no mistakes.', depth: 3, noise: 0, think: 2500, blunder: 0, style: { center: 10, advance: 3, king: 15 } }
+];let botStyle = BOTS[0].style;
+
+/* Material in centipawns, plus each bot's style: centre, forward movement, and a safe king. */
 function evalBoard(b) {
   let v = 0;
   for (let s = 0; s < 64; s++) {
     const p = b[s];
     if (!p) continue;
     const r = rowOf(s), c = colOf(s);
-    const centre = (r >= 2 && r <= 5 && c >= 2 && c <= 5) ? 8 : 0;
-    const bonus = (p.t === 'p' || p.t === 'n' || p.t === 'b') ? centre : 0;
-    const x = VAL[p.t] * 100 + bonus;
+    let x = VAL[p.t] * 100;
+    if (p.t !== 'k') {
+      const centre = (r >= 2 && r <= 5 && c >= 2 && c <= 5) ? botStyle.center : 0;
+      const forward = p.c === 'w' ? 6 - r : r - 1;
+      x += centre + forward * botStyle.advance;
+    } else if (s === 62 || s === 58 || s === 6 || s === 2) {
+      x += botStyle.king;                       // castled king
+    }
     v += p.c === 'w' ? x : -x;
   }
   return v;
@@ -690,16 +843,17 @@ function search(st, depth, a, b) {
   return best;
 }
 
-/* Easy: random legal move. Medium: 2-ply search. Hard: 3-ply search. */
-function aiPick(st, lvl) {
+/* A bot picks its move: search to its depth, with a little noise so it varies its play. */
+function aiPick(st, idx) {
+  const bot = BOTS[idx];
+  botStyle = bot.style;
   const moves = legalMoves(st);
-  if (lvl === 1) return moves[Math.floor(Math.random() * moves.length)];
-  const depth = lvl === 2 ? 2 : 3, sign = st.turn === 'w' ? 1 : -1;
+  if (Math.random() < bot.blunder) return moves[Math.floor(Math.random() * moves.length)];   // a human-like slip
   orderMoves(st, moves);
+  const sign = st.turn === 'w' ? 1 : -1;
   let best = moves[0], bestV = -Infinity;
   for (const m of moves) {
-    // Small random noise so the computer does not always repeat the same game.
-    const v = sign * search(applyMove(st, m), depth - 1, -Infinity, Infinity) + Math.random() * 5;
+    const v = sign * search(applyMove(st, m), bot.depth - 1, -Infinity, Infinity) + Math.random() * bot.noise;
     if (v > bestV) { bestV = v; best = m; }
   }
   return best;
@@ -711,8 +865,97 @@ function scheduleAI() {
     aiTimer = null;
     const m = aiPick(S, level);
     if (m) commit(m, true);
-  }, 300);
+  }, 500 + Math.random() * BOTS[level].think);   // the bot takes time to think
 }
+
+/* ----- Voice and camera for online games: they travel over the same WebRTC connection ----- */
+let localStream = null, localTex = null, remoteTex = null;
+const localVideo = $('localVideo'), remoteVideo = $('remoteVideo'), remoteAudio = $('remoteAudio');
+
+function camMsg(e) {
+  switch (e && e.name) {
+    case 'NotAllowedError': return 'Camera or mic blocked. Click the camera icon in the address bar and allow access.';
+    case 'NotFoundError': return 'No camera or mic was found on this device.';
+    case 'NotReadableError': return 'The camera is being used by another app. Close it and try again.';
+    default: return 'The camera or mic is not available.';
+  }
+}
+
+async function ensureMedia() {
+  if (localStream) return localStream;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    netMsg('This browser cannot use the camera or mic.');
+    return null;
+  }
+  try {
+    localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: { width: 320, height: 320, facingMode: 'user' } });
+  } catch (e) {
+    try {
+      localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      netMsg(camMsg(e) + ' Voice only.');
+    } catch (e2) {
+      netMsg(camMsg(e2) + ' You can still play.');
+      return null;
+    }
+  }
+  localVideo.srcObject = localStream;
+  localVideo.style.display = localStream.getVideoTracks().length ? 'block' : 'none';
+  localVideo.play().catch(() => {});
+  localTex = new THREE.VideoTexture(localVideo);
+  return localStream;
+}
+
+function addLocalTracks(p) {
+  if (localStream) localStream.getTracks().forEach(t => p.addTrack(t, localStream));
+}
+
+function attachRemote(st) {
+  if (!st) { remoteAudio.srcObject = null; remoteVideo.srcObject = null; return; }
+  remoteAudio.srcObject = st;
+  remoteVideo.srcObject = st;
+  remoteAudio.play().catch(() => {});
+  remoteVideo.play().catch(() => {});
+  if (!remoteTex) remoteTex = new THREE.VideoTexture(remoteVideo);
+}
+
+/* Shows each player's camera on their face. Faces are hidden from your own first-person view. */
+function refreshFaces() {
+  if (!R3) return;
+  const own = handSide() || 'w';
+  const camOn = !!(localStream && localStream.getVideoTracks().some(t => t.enabled));
+  for (const side of ['w', 'b']) {
+    const p = R3.people[side];
+    let tex = null;
+    if (mode === 'online') {
+      if (side === myColor) tex = camOn ? localTex : null;
+      else tex = remoteTex;
+    } else if (side === own) {
+      tex = camOn ? localTex : null;                   // the person whose turn it is shows your camera
+    }
+    if (p.face.material.map !== tex) {
+      p.face.material.map = tex;
+      p.face.material.needsUpdate = true;
+    }
+    p.face.material.color.setHex(tex ? 0xffffff : 0x2a2a2a);
+    p.face.visible = !(pov === 'fp' && side === own);
+  }
+}
+
+$('btnMic').onclick = async () => {
+  const st = await ensureMedia();
+  const t = st && st.getAudioTracks()[0];
+  if (!t) return;
+  t.enabled = !t.enabled;
+  $('btnMic').textContent = t.enabled ? '🎤 Mic on' : '🔇 Mic off';
+};
+$('btnCam').onclick = async () => {
+  const st = await ensureMedia();
+  const t = st && st.getVideoTracks()[0];
+  if (!t) return;
+  t.enabled = !t.enabled;
+  $('btnCam').textContent = t.enabled ? '📷 Camera on' : '📷 Camera off';
+  refreshFaces();
+};
 
 /* ----- Online play: room codes through Supabase, then WebRTC between the two browsers -----
    1. Host creates a room. Their connection offer is saved under a 4-letter code.
@@ -747,6 +990,7 @@ function newPC() {
   p.onconnectionstatechange = () => {
     if (p.connectionState === 'failed' || p.connectionState === 'disconnected') netMsg('Connection lost.');
   };
+  p.ontrack = e => attachRemote(e.streams[0]);
   return p;
 }
 
@@ -760,6 +1004,7 @@ function waitIce(p) {
 
 function closeNet() {
   clearInterval(pollTimer); pollTimer = null;
+  attachRemote(null);
   if (roomCode) { sbDelete(roomCode); roomCode = null; }
   if (dc) dc.close();
   if (pc) pc.close();
@@ -789,14 +1034,18 @@ function onNet(msg) {
   if (msg.type === 'move') {
     const m = legalMoves(S).find(x => x.from === msg.from && x.to === msg.to && x.promo === msg.promo);
     if (m) commit(m, true);
+  } else if (msg.type === 'hand') {
+    remoteHand(msg);
   } else if (msg.type === 'new') {
     newGame(true);
   }
 }
 
 async function hostGame() {
+  await ensureMedia();
   closeNet();
   pc = newPC();
+  addLocalTracks(pc);
   myColor = 'w';
   hookChannel(pc.createDataChannel('chess'));
   await pc.setLocalDescription(await pc.createOffer());
@@ -830,8 +1079,10 @@ async function joinGame(input) {
   const row = await sbGet(code);
   if (!row) return netMsg('No room with that code. Check it and try again.');
   if (row.answer) return netMsg('That room is already full.');
+  await ensureMedia();
   closeNet();
   pc = newPC();
+  addLocalTracks(pc);
   myColor = 'b';
   pc.ondatachannel = e => hookChannel(e.channel);
   await pc.setRemoteDescription({ type: 'offer', sdp: row.offer });
@@ -861,7 +1112,9 @@ $('codeIn').onkeydown = e => { if (e.key === 'Enter') $('btnJoin').click(); };
    ===================================================================== */
 let view3D = false, style3 = 'classic', R3 = null;
 let brightness = 0.6;   // exposure: lower is darker
-let orbitTheta = 0, orbitPhi = 0.75, dragStart = null;
+let orbitTheta = 0.55, orbitPhi = 0.8, dragStart = null;
+let pov = 'third';
+let zoom = 1.7;                          // 3D zoom: higher makes the board look bigger                      // 'third' or 'fp' (first person)
 
 const SHAPES = {
   classic: { w: 1.00, h: 1.00, rough: 0.5, metal: 0.0, light: 0xeedcb8, dark: 0xb07a4f, white: 0xf4ead8, black: 0x2a1d14 },
@@ -916,7 +1169,8 @@ function buildPiece(t, c, style) {
     m.rotation.x = Math.PI / 2;
     return m;
   };
-  const turned = pts => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), 64);
+  const turned = pts => new THREE.LatheGeometry(
+    new THREE.SplineCurve(pts.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(60), 64);
 
   // Plinth with a rounded rim
   add(new THREE.CylinderGeometry(0.38, 0.42, 0.06, 64), mat, 0, 0.03, 0);
@@ -1125,7 +1379,7 @@ function buildRoom(scene, env) {
     const t = makeTexture(512, 512, (c, w, h) => drawWood(c, w, h, base, planks), rep, rep);
     return new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 0.02, roughness: rough, envMap: env, envMapIntensity: 0.25 });
   };
-  const FLOOR = -3.2, HALF = 24;
+  const FLOOR = -12, HALF = 42;
   const trim = std(makeTexture(256, 256, (c, w, h) => drawWood(c, w, h, '#4a2c16', 4)), 0.5);
 
   scene.add(new THREE.HemisphereLight(0xfff1dc, 0x3a2a1a, 0.2));
@@ -1138,48 +1392,48 @@ function buildRoom(scene, env) {
   scene.add(rim);
 
   // Floor, rug, walls and rail
-  const floor = put(new THREE.PlaneGeometry(60, 60),
+  const floor = put(new THREE.PlaneGeometry(90, 90),
     woodMat('#8a5a34', 10, 6, 0.55), 0, FLOOR, 0, false);
   floor.rotation.x = -Math.PI / 2;
-  const rug = put(new THREE.PlaneGeometry(18, 12), std(makeTexture(512, 384, drawRug)), 0, FLOOR + 0.02, 0, false);
+  const rug = put(new THREE.PlaneGeometry(24, 16), std(makeTexture(512, 384, drawRug)), 0, FLOOR + 0.02, 0, false);
   rug.rotation.x = -Math.PI / 2;
 
   const wallMat = std(makeTexture(512, 512, drawWallpaper, 4, 4), 0.95);
-  put(new THREE.PlaneGeometry(60, 22), wallMat, 0, 8, -HALF, false);
-  put(new THREE.PlaneGeometry(60, 22), wallMat, -HALF, 8, 0, false).rotation.y = Math.PI / 2;
-  put(new THREE.PlaneGeometry(60, 22), wallMat, HALF, 8, 0, false).rotation.y = -Math.PI / 2;
-  put(new THREE.BoxGeometry(60, 4, 0.3), trim, 0, FLOOR + 2, -HALF + 0.2);             // wainscot
-  put(new THREE.BoxGeometry(60, 0.5, 0.5), trim, 0, 16.5, -HALF + 0.3);                 // rail
+  put(new THREE.PlaneGeometry(84, 40), wallMat, 0, 8, -HALF, false);
+  put(new THREE.PlaneGeometry(84, 40), wallMat, -HALF, 8, 0, false).rotation.y = Math.PI / 2;
+  put(new THREE.PlaneGeometry(84, 40), wallMat, HALF, 8, 0, false).rotation.y = -Math.PI / 2;
+  put(new THREE.BoxGeometry(84, 4, 0.3), trim, 0, FLOOR + 2, -HALF + 0.2);             // wainscot
+  put(new THREE.BoxGeometry(84, 0.5, 0.5), trim, 0, 16.5, -HALF + 0.3);                 // rail
 
   // Window with a bright view and mullions
-  put(new THREE.BoxGeometry(9.6, 9.6, 0.2), trim, 0, 6, -23.8);
+  put(new THREE.BoxGeometry(9.6, 9.6, 0.2), trim, 0, 6, -(HALF - 0.2));
   const pane = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 7.6), new THREE.MeshBasicMaterial({ color: 0x6f8a9c }));
-  pane.position.set(0, 6, -23.65);
+  pane.position.set(0, 6, -(HALF - 0.35));
   scene.add(pane);
-  put(new THREE.BoxGeometry(0.25, 7.6, 0.1), trim, 0, 6, -23.6);
-  put(new THREE.BoxGeometry(7.6, 0.25, 0.1), trim, 0, 6, -23.6);
+  put(new THREE.BoxGeometry(0.25, 7.6, 0.1), trim, 0, 6, -(HALF - 0.4));
+  put(new THREE.BoxGeometry(7.6, 0.25, 0.1), trim, 0, 6, -(HALF - 0.4));
 
   // Two framed paintings
   const painting = std(makeTexture(256, 192, drawPainting), 0.9);
   for (const [x, y] of [[-9, 7], [9, 5]]) {
-    put(new THREE.BoxGeometry(5.6, 4.1, 0.2), trim, x, y, -23.8);
+    put(new THREE.BoxGeometry(5.6, 4.1, 0.2), trim, x, y, -(HALF - 0.2));
     const p = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 3.1), painting);
-    p.position.set(x, y, -23.65);
+    p.position.set(x, y, -(HALF - 0.35));
     scene.add(p);
   }
 
   // Bookshelf on the left wall
   const shelfZ = -8;
-  put(new THREE.BoxGeometry(1.4, 14, 8), trim, -23.3, 3.8, shelfZ);
+  put(new THREE.BoxGeometry(1.4, 14, 8), trim, -(HALF - 0.7), 3.8, shelfZ);
   const bookCols = ['#8b2b2b', '#2b4a7b', '#3e6b3a', '#c9a13b', '#5b3a6b', '#d6d0c0', '#2f2f2f'];
   for (let row = 0; row < 4; row++) {
-    put(new THREE.BoxGeometry(1.4, 0.2, 8), trim, -23.3, FLOOR + row * 3.2, shelfZ);
+    put(new THREE.BoxGeometry(1.4, 0.2, 8), trim, -(HALF - 0.7), FLOOR + row * 3.2, shelfZ);
     for (let z = shelfZ - 3.6; z < shelfZ + 3.6;) {
       const bw = 0.2 + rnd() * 0.15, bh = 2.0 + rnd() * 1.2;
       if (rnd() < 0.9) {
         put(new THREE.BoxGeometry(1.1, bh, bw),
           new THREE.MeshStandardMaterial({ color: bookCols[Math.floor(rnd() * bookCols.length)], roughness: 0.7 }),
-          -23.25, FLOOR + 0.2 + row * 3.2 + bh / 2, z + bw / 2);
+          -(HALF - 0.75), FLOOR + 0.2 + row * 3.2 + bh / 2, z + bw / 2);
       }
       z += bw + 0.03;
     }
@@ -1205,13 +1459,13 @@ function buildRoom(scene, env) {
 
   // The table under the board: top, apron and four tapered legs
   const tableWood = woodMat('#6b4424', 6, 2, 0.4);
-  put(new THREE.BoxGeometry(14, 0.3, 14), tableWood, 0, -0.25, 0);
-  put(new THREE.BoxGeometry(13.2, 0.6, 0.35), tableWood, 0, -0.7, 6.6);
-  put(new THREE.BoxGeometry(13.2, 0.6, 0.35), tableWood, 0, -0.7, -6.6);
-  put(new THREE.BoxGeometry(0.35, 0.6, 13.2), tableWood, 6.6, -0.7, 0);
-  put(new THREE.BoxGeometry(0.35, 0.6, 13.2), tableWood, -6.6, -0.7, 0);
-  for (const x of [-6.2, 6.2]) for (const z of [-6.2, 6.2]) {
-    put(new THREE.CylinderGeometry(0.3, 0.42, 2.2, 20), tableWood, x, -2.1, z);
+  put(new THREE.BoxGeometry(16, 0.3, 16), tableWood, 0, -0.25, 0);
+  put(new THREE.BoxGeometry(15.2, 0.6, 0.35), tableWood, 0, -0.7, 7.6);
+  put(new THREE.BoxGeometry(15.2, 0.6, 0.35), tableWood, 0, -0.7, -7.6);
+  put(new THREE.BoxGeometry(0.35, 0.6, 15.2), tableWood, 7.6, -0.7, 0);
+  put(new THREE.BoxGeometry(0.35, 0.6, 15.2), tableWood, -7.6, -0.7, 0);
+  for (const x of [-7.0, 7.0]) for (const z of [-7.0, 7.0]) {
+    put(new THREE.CylinderGeometry(0.3, 0.42, 11, 20), tableWood, x, -6.5, z);
   }
 }
 
@@ -1228,15 +1482,16 @@ function init3D() {
   $('scene').appendChild(renderer.domElement);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x241d18);
-  scene.fog = new THREE.Fog(0x241d18, 40, 90);
-  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 120);
+  scene.fog = new THREE.Fog(0x241d18, 70, 170);
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 260);
   scene.add(new THREE.AmbientLight(0xffffff, 0.3));
   const key = new THREE.DirectionalLight(0xffffff, 0.5);
   key.position.set(3, 10, 6);
   key.castShadow = true;
   key.shadow.mapSize.set(4096, 4096);
-  Object.assign(key.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 60 });
+  Object.assign(key.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 140 });
   key.shadow.bias = -0.0005;
+  key.shadow.camera.updateProjectionMatrix();   // without this the shadow area keeps its default size
   scene.add(key);
   buildRoom(scene, env);
 
@@ -1252,44 +1507,454 @@ function init3D() {
   scene.add(pieces);
   R3 = { renderer, scene, camera, squares, pieces, env, tpl: {}, mats: {}, darkMat: new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.4 }) };
 
+  R3.people = buildPeople(scene, env);
   const el = renderer.domElement;
-  el.addEventListener('pointerdown', e => { dragStart = { x: e.clientX, y: e.clientY, moved: false }; });
-  el.addEventListener('pointermove', e => {
-    if (!dragStart || !(e.buttons & 1)) return;
-    const dx = e.clientX - dragStart.x, dy = e.clientY - dragStart.y;
-    if (Math.abs(dx) + Math.abs(dy) > 4) dragStart.moved = true;
-    orbitTheta -= dx * 0.01;
-    orbitPhi = Math.min(1.3, Math.max(0.25, orbitPhi + dy * 0.008));
-    dragStart.x = e.clientX; dragStart.y = e.clientY;
+  el.addEventListener('contextmenu', e => e.preventDefault());
+  el.addEventListener('wheel', e => {
+    e.preventDefault();
+    zoom = Math.min(2.2, Math.max(0.9, zoom * (e.deltaY < 0 ? 1.1 : 0.9)));
     render3D();
+  }, { passive: false });
+
+  const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.1);   // the table top
+  const ndcOf = e => {
+    const rect = el.getBoundingClientRect();
+    return new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1,
+                             -((e.clientY - rect.top) / rect.height) * 2 + 1);
+  };
+  const pointOnTable = e => {
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(ndcOf(e), R3.camera);
+    const p = new THREE.Vector3();
+    return ray.ray.intersectPlane(plane, p) ? p : null;
+  };
+  // Your hand follows the pointer over the table.
+  const moveHandTo = e => {
+    const side = handSide();
+    const p = side && pointOnTable(e);
+    if (!p) return;
+    const tx = THREE.MathUtils.clamp(p.x, -6.5, 6.5), tz = THREE.MathUtils.clamp(p.z, -6.5, 6.5);
+    leanFor(side, tx, tz);
+    const [hx, hz] = clampReach(side, tx, tz);
+    R3.people[side].handPos.set(hx, 1.8, hz);
+    if (tickHands()) startHandAnim();
+    applyPose();
+    R3.renderer.render(R3.scene, R3.camera);
+    sendHand();
+  };
+
+  let orbitDrag = null;
+  el.addEventListener('pointerdown', e => {
+    if (e.button === 2) { orbitDrag = { x: e.clientX, y: e.clientY }; return; }   // right button turns the camera
+    dragStart = { x: e.clientX, y: e.clientY, moved: false };
+    moveHandTo(e);
   });
+  el.addEventListener('pointermove', e => {
+    if (orbitDrag && (e.buttons & 2) && pov === 'third') {
+      orbitTheta -= (e.clientX - orbitDrag.x) * 0.01;
+      orbitPhi = Math.min(1.3, Math.max(0.25, orbitPhi + (e.clientY - orbitDrag.y) * 0.008));
+      orbitDrag = { x: e.clientX, y: e.clientY };
+      render3D();
+      return;
+    }
+    if (dragStart && (e.buttons & 1) && Math.abs(e.clientX - dragStart.x) + Math.abs(e.clientY - dragStart.y) > 5) {
+      dragStart.moved = true;
+    }
+    moveHandTo(e);
+  });
+  el.addEventListener('pointerup', () => { orbitDrag = null; });
+
   el.addEventListener('click', e => {
     const wasDrag = dragStart && dragStart.moved;
     dragStart = null;
-    if (wasDrag) return;                       // a turn of the camera is not a move
-    const rect = el.getBoundingClientRect();
-    const ndc = new THREE.Vector2(
-      ((e.clientX - rect.left) / rect.width) * 2 - 1,
-      -((e.clientY - rect.top) / rect.height) * 2 + 1);
+    if (wasDrag) return;
     const ray = new THREE.Raycaster();
-    ray.setFromCamera(ndc, camera);
-    const hits = ray.intersectObjects([...squares, ...pieces.children], true);
-    if (hits.length) onSquare(hits[0].object.userData.s);
+    ray.setFromCamera(ndcOf(e), R3.camera);
+    const hits = ray.intersectObjects([...R3.squares, ...R3.pieces.children], true);
+    const hit = hits.find(h => h.object.userData.s !== undefined);
+    if (hit) onSquare(hit.object.userData.s);
   });
+
+  // Arrow keys turn the camera too.
+  document.addEventListener('keydown', e => {
+    if (!view3D || $('menu').classList.contains('show')) return;
+    const k = e.key;
+    if (k === 'ArrowLeft') orbitTheta += 0.08;
+    else if (k === 'ArrowRight') orbitTheta -= 0.08;
+    else if (k === 'ArrowUp') orbitPhi = Math.min(1.3, orbitPhi + 0.05);
+    else if (k === 'ArrowDown') orbitPhi = Math.max(0.25, orbitPhi - 0.05);
+    else if (k === '+' || k === '=') zoom = Math.min(2.2, zoom * 1.1);
+    else if (k === '-') zoom = Math.max(0.9, zoom * 0.9);
+    else return;
+    e.preventDefault();
+    render3D();
+  });
+}
+
+/* ===================== HANDS AND PEOPLE AT THE TABLE =====================
+   Two seated people, upright and facing the table, each with a jointed arm and a detailed hand.
+   The hand moves smoothly toward the pointer, lifts when it holds a piece, and the fingers curl around it. */
+let lastHandSend = 0, handAnimating = false;
+const UP = new THREE.Vector3(0, 1, 0);
+
+/* Whose hand this screen controls right now. */
+function handSide() {
+  if (mode === 'online') return myColor;
+  if (mode === 'ai') return 'w';
+  return S.turn;
+}
+
+function sendHand() {
+  if (mode !== 'online' || !dc || dc.readyState !== 'open' || !myColor) return;
+  const now = performance.now();
+  if (now - lastHandSend < 50) return;          // limit how often we send
+  lastHandSend = now;
+  const hp = R3.people[myColor].handPos;
+  send({ type: 'hand', x: +hp.x.toFixed(2), z: +hp.z.toFixed(2) });
+}
+
+/* The other player's hand, received over the data channel. */
+function remoteHand(msg) {
+  if (!R3 || !myColor) return;
+  const p = R3.people[myColor === 'w' ? 'b' : 'w'];
+  p.handPos.set(msg.x, 1.8, msg.z);
+  p.seen = true;
+  if (tickHands()) startHandAnim();
+  applyPose();
+  R3.renderer.render(R3.scene, R3.camera);
+}
+
+/* The computer's hand moves to the piece it picks up, then to the square it lands on. */
+function botHandMove(m) {
+  if (!R3) return;
+  const p = R3.people.b;
+  const target = sq => {
+    const x = colOf(sq) - 3.5, z = rowOf(sq) - 3.5;
+    leanFor('b', x, z);
+    const [cx, cz] = clampReach('b', x, z);
+    return new THREE.Vector3(cx, 1.8, cz);
+  };
+  p.handPos.copy(target(m.from));
+  if (tickHands()) startHandAnim();
+  setTimeout(() => {
+    p.handPos.copy(target(m.to));
+    if (tickHands()) startHandAnim();
+    setTimeout(() => {                       // finished the turn: the hand goes back to its side
+      p.handPos.set(REST_X, 1.8, p.f * REST_Z);
+      if (tickHands()) startHandAnim();
+    }, 700);
+  }, 450);
+}
+
+/* In first-person view the hands and arms are see-through, so the table and pieces stay visible. */
+function setHandFade(on) {
+  if (!R3) return;
+  const opacity = on ? 0.45 : 1;
+  for (const side of ['w', 'b']) {
+    const p = R3.people[side];
+    for (const m of [...p.hand.userData.mats, p.armMat]) {
+      if (m.opacity !== opacity) {
+        m.transparent = on;
+        m.opacity = opacity;
+        m.needsUpdate = true;
+      }
+    }
+  }
+}
+
+function updateVisibility() {
+  for (const side of ['w', 'b']) {
+    const p = R3.people[side];
+    let vis = false;
+    if (mode === 'local' || mode === 'ai') vis = true;
+    else if (mode === 'online') vis = side === myColor || p.seen;
+    p.hand.visible = vis;
+    p.upper.visible = vis;
+    p.fore.visible = vis;
+    p.elbow.visible = vis;
+  }
+}
+
+/* Moves each hand toward its target a little each frame, so motion looks natural, not instant. */
+function tickHands() {
+  let moving = false;
+  for (const side of ['w', 'b']) {
+    const p = R3.people[side];
+    const held = R3.heldSide === side && !!R3.held;
+    const goal = new THREE.Vector3(p.handPos.x, held ? 2.5 : 1.8, p.handPos.z);
+    p.cur.lerp(goal, 0.12);
+    const curlGoal = held ? 1 : 0;
+    p.curl += (curlGoal - p.curl) * 0.12;
+    if (p.cur.distanceTo(goal) > 0.004 || Math.abs(curlGoal - p.curl) > 0.01) moving = true;
+  }
+  return moving;
+}
+
+/* Keeps animating until the hands settle, then stops. */
+function startHandAnim() {
+  if (handAnimating) return;
+  handAnimating = true;
+  const step = () => {
+    const moving = tickHands();
+    applyPose();
+    R3.renderer.render(R3.scene, R3.camera);
+    if (moving) requestAnimationFrame(step);
+    else handAnimating = false;
+  };
+  requestAnimationFrame(step);
+}
+
+/* Elbow position: the arm bends downward, and stretches only when the hand is far away. */
+function armElbow(sh, h) {
+  const d = new THREE.Vector3().subVectors(h, sh);
+  const dist = d.length();
+  const mid = new THREE.Vector3().addVectors(sh, h).multiplyScalar(0.5);
+  if (dist < 0.01) return mid;
+  const half = dist / 2;
+  const reach = Math.max(5.6, half);            // each half of the arm is 35 cm (5.6 units)
+  const off = Math.sqrt(Math.max(0, reach * reach - half * half));
+  const dirN = d.clone().normalize();
+  const down = new THREE.Vector3(0, -1, 0);
+  const dn = down.clone().sub(dirN.clone().multiplyScalar(down.dot(dirN))).normalize();
+  return mid.add(dn.multiplyScalar(off));
+}
+
+const REACH = 11.2;                               // 70 cm from the shoulder to the hand
+
+/* Keeps a hand target within the 70 cm reach of that person's shoulder. */
+function clampReach(side, x, z) {
+  const sh = R3.people[side].shoulder;
+  const dx = x - sh.x, dz = z - sh.z, d = Math.hypot(dx, dz);
+  const k = d > REACH ? REACH / d : 1;
+  return [sh.x + dx * k, sh.z + dz * k];
+}
+
+/* Stretches a cylinder so it runs exactly from point a to point b. */
+function placeSegment(mesh, a, b) {
+  const dir = new THREE.Vector3().subVectors(b, a);
+  const len = dir.length();
+  mesh.position.copy(a).add(b).multiplyScalar(0.5);
+  mesh.quaternion.setFromUnitVectors(UP, dir.normalize());
+  mesh.scale.set(1, len, 1);
+}
+
+/* Puts every arm, hand, and the held piece in its current place. */
+function applyPose() {
+  for (const side of ['w', 'b']) {
+    const p = R3.people[side];
+    p.cur.y = Math.max(p.cur.y, TABLE_TOP + 0.6);            // the hand cannot go into the table
+    const elbow = armElbow(p.shoulder, p.cur);
+    elbow.y = Math.max(elbow.y, TABLE_TOP + 0.8);            // nor can the elbow
+    p.elbow.position.copy(elbow);
+    placeSegment(p.upper, p.shoulder, elbow);
+    placeSegment(p.fore, elbow, p.cur);
+    p.hand.position.copy(p.cur);
+    p.hand.lookAt(elbow);
+    const bend = [0.5, 0.8, 0.6];
+    for (const f of p.hand.userData.fingers) {
+      f.joints.forEach((j, i) => { j.rotation.x = -p.curl * bend[Math.min(i, 2)]; });
+    }
+  }
+  if (R3.held && R3.heldSide) {
+    const c = R3.people[R3.heldSide].cur;
+    R3.held.position.set(c.x, c.y - 1.45, c.z);
+  }
+}
+
+/* A detailed hand: palm, wrist, cuff, four jointed fingers with nails, and a thumb. */
+function buildHand(skin, cuffMat, nailMat) {
+  skin = skin.clone();                                   // own materials, so the hand can fade alone
+  cuffMat = cuffMat.clone();
+  nailMat = nailMat.clone();
+  const hand = new THREE.Group();
+  const sph = new THREE.SphereGeometry(1, 24, 16);
+  const shadowed = m => { m.castShadow = true; m.receiveShadow = true; return m; };
+
+  const palm = shadowed(new THREE.Mesh(sph, skin));                             // palm
+  palm.scale.set(0.5, 0.16, 0.62);
+  hand.add(palm);
+  const wrist = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.5, 20), skin));
+  wrist.rotation.x = Math.PI / 2;
+  wrist.position.set(0, 0, 0.7);
+  hand.add(wrist);
+  const cuff = shadowed(new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.06, 12, 28), cuffMat));
+  cuff.position.set(0, 0, 0.98);
+  hand.add(cuff);
+
+  // Each finger is three jointed bones; the joints bend when the hand grips.
+  const makeFinger = (x, z0, lens, r, rotY = 0) => {
+    const base = new THREE.Group();
+    base.position.set(x, 0, z0);
+    base.rotation.y = rotY;
+    hand.add(base);
+    let parent = base;
+    const joints = [];
+    lens.forEach((L, i) => {
+      const joint = new THREE.Group();
+      joint.position.set(0, 0, i === 0 ? 0 : -lens[i - 1]);
+      parent.add(joint);
+      const bone = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.9, L, 12), skin));
+      bone.rotation.x = Math.PI / 2;
+      bone.position.set(0, 0, -L / 2);
+      joint.add(bone);
+      const knuckle = shadowed(new THREE.Mesh(sph, skin));
+      knuckle.scale.set(r * 1.05, r * 1.05, r * 1.05);
+      joint.add(knuckle);
+      joints.push(joint);
+      parent = joint;
+    });
+    const nail = new THREE.Mesh(new THREE.BoxGeometry(r * 1.3, r * 0.3, r * 1.0), nailMat);
+    nail.position.set(0, r * 0.7, -lens[lens.length - 1] + 0.02);
+    parent.add(nail);
+    return { joints };
+  };
+  const fingers = [
+    makeFinger(-0.36, -0.5, [0.36, 0.27, 0.22], 0.1),
+    makeFinger(-0.12, -0.5, [0.44, 0.33, 0.26], 0.11),
+    makeFinger(0.12, -0.5, [0.46, 0.35, 0.27], 0.12),
+    makeFinger(0.34, -0.5, [0.42, 0.32, 0.25], 0.11)
+  ];
+  fingers.push(makeFinger(0.42, 0.05, [0.36, 0.28], 0.12, -0.6));      // thumb
+  hand.userData.fingers = fingers;
+  hand.scale.setScalar(1.3);                                             // about 18 cm from wrist to fingertip
+  hand.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  hand.userData.mats = [skin, cuffMat, nailMat];
+  return hand;
+}
+
+/* Two seated people, one at the front and one at the back of the table.
+   Scene units: 1 unit = 6.25 cm. People are drawn at 85% of their real size.
+   Each person has a jacket and shirt, a face with eyes, brows, nose and mouth, shaped hair, and shoes. */
+const PEOPLE_SCALE = 0.85, FLOOR_Y = -12, SHOULDER_BASE = 9.5, MAX_LEAN = 3;
+const REST_X = 1.5, REST_Z = 7;             // where a hand rests when its owner is not moving
+const TABLE_TOP = -0.1;                     // hands and arms stay above this height
+
+function buildPeople(scene, env) {
+  const F = FLOOR_Y, S = PEOPLE_SCALE, SEAT = F + 7.2, SHOULDER_Y = 5.0;
+  // Low-poly palette and proportions taken from the reference figure (1 px of the reference = 0.08 units)
+  const flat = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, flatShading: true });
+  const skin = flat(0xe5bfa3), hair = flat(0xb9a277);
+  const pants = flat(0x3f4044), shoes = flat(0x635345);
+  const shirtColor = { w: 0x9aa7cf, b: 0xb88a7a };
+  const chair = new THREE.MeshStandardMaterial({ color: 0x5a3a22, roughness: 0.55, envMap: env, envMapIntensity: 0.3 });
+  const cushion = flat(0x8a6a4a);
+  const nails = flat(0xe5bfa3);
+  const sph = new THREE.SphereGeometry(1, 28, 20);
+  const out = {};
+
+  for (const [side, f] of [['w', 1], ['b', -1]]) {       // f = the direction the person faces, toward the board
+    const shirt = flat(shirtColor[side]);
+    const g = new THREE.Group();
+    g.scale.setScalar(S);
+    g.position.set(0, F * (1 - S), 0);
+    g.rotation.y = Math.PI / 2;                         // seats at the front and back of the board
+    scene.add(g);
+    const ub = new THREE.Group();                       // upper body: this part leans toward the board
+    g.add(ub);
+    let target = g;
+    const P = (geo, m, x, y, z) => {
+      const mesh = new THREE.Mesh(geo, m);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      target.add(mesh);
+      return mesh;
+    };
+
+    // Chair: seat cushion, seat, backrest and four legs
+    const hipX = -f * 11.4;
+    const x0 = hipX + f * 0.25;
+    P(new THREE.BoxGeometry(7.2, 0.8, 7.2), chair, x0, SEAT - 0.4, 0);
+    P(new THREE.BoxGeometry(6.6, 0.5, 6.6), cushion, x0, SEAT + 0.25, 0);
+    P(new THREE.BoxGeometry(0.8, 9.0, 7.2), chair, x0 - f * 3.6, SEAT + 4.5, 0);
+    P(new THREE.BoxGeometry(0.5, 6.0, 6.6), cushion, x0 - f * 3.1, SEAT + 4.0, 0);
+    for (const dx of [-3, 3]) for (const dz of [-3, 3])
+      P(new THREE.CylinderGeometry(0.5, 0.5, 7.2, 10), chair, x0 + dx, (F + SEAT - 0.8) / 2, dz);
+
+    // Legs as low-poly blocks: pelvis, thighs along the seat, knees under the table, shins, shoes
+    P(new THREE.BoxGeometry(3.2, 2.6, 6.2), pants, hipX, SEAT + 1.3, 0);
+    for (const z of [-1.6, 1.6]) {
+      const kneeX = hipX + f * 7.0;
+      P(new THREE.BoxGeometry(7.0, 2.4, 2.4), pants, hipX + f * 3.5, SEAT + 1.2, z);
+      const shinTop = SEAT, shinBottom = F + 1.6;
+      P(new THREE.BoxGeometry(2.4, shinTop - shinBottom, 2.4), pants, kneeX, (shinTop + shinBottom) / 2, z);
+      P(new THREE.BoxGeometry(3.8, 1.6, 2.7), shoes, kneeX + f * 0.9, F + 0.8, z);
+    }
+
+    // Upper body (in the leaning group): shirt torso, neck, head, hair and the camera face panel
+    target = ub;
+    const tx = hipX + f * 0.4;
+    P(new THREE.BoxGeometry(3.4, 7.8, 6.1), shirt, tx, SEAT + 6.5, 0);
+    P(new THREE.BoxGeometry(1.8, 0.8, 1.8), skin, tx + f * 0.2, 6.0, 0);      // neck
+    const hX = tx + f * 0.2, hY = 8.35;
+    P(new THREE.BoxGeometry(3.7, 4.3, 3.8), skin, hX, hY, 0);                 // head
+    P(new THREE.BoxGeometry(3.8, 0.9, 3.9), hair, hX - f * 0.2, hY + 2.1, 0); // hair on top
+
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.9), new THREE.MeshBasicMaterial({ color: 0x2a2a2a }));
+    face.position.set(hX + f * 1.9, hY, 0);
+    face.rotation.y = f * Math.PI / 2;
+    face.visible = false;
+    ub.add(face);
+    const headW = new THREE.Vector3(0, hY * S + F * (1 - S), -hX * S);       // head in world space
+
+    // Arm: a 70 cm reach from the shoulder (35 cm upper arm + 35 cm forearm)
+    const shoulder = new THREE.Vector3(2.6 * S, SHOULDER_Y * S + F * (1 - S), f * SHOULDER_BASE * S);
+    P(new THREE.BoxGeometry(1.8, 1.8, 1.8), shirt, -f * SHOULDER_BASE + f * 0.3, SHOULDER_Y, 2.6);   // shoulder
+    scene.add(g);
+    const armMat = shirt.clone();
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.52, 1, 16), armMat);
+    const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.45, 1, 16), armMat);
+    const elbow = new THREE.Mesh(sph, armMat);
+    elbow.scale.set(0.7, 0.7, 0.7);
+    for (const m of [upper, fore, elbow]) { m.castShadow = true; scene.add(m); }
+    const hand = buildHand(skin, armMat, nails);
+    scene.add(hand);
+
+    const hp = new THREE.Vector3(REST_X, 1.8, f * REST_Z);
+    out[side] = { f, ub, face, head: headW, hand, armMat, upper, fore, elbow, shoulder, lean: 0,
+                  handPos: hp.clone(), cur: hp.clone(), curl: 0, seen: false };
+  }
+  return out;
+}
+
+/* Leans the upper body toward the board when a hand target is beyond reach from the seated shoulder. */
+function leanFor(side, x, z) {
+  const p = R3.people[side];
+  const bx = 2.6 * PEOPLE_SCALE, bz = p.f * SHOULDER_BASE * PEOPLE_SCALE;
+  const d = Math.hypot(x - bx, z - bz);
+  p.lean = Math.min(MAX_LEAN, Math.max(0, d - REACH));
+  p.shoulder.z = bz - p.f * p.lean;
+  p.shoulder.x = bx;
+  p.ub.position.x = p.f * p.lean / PEOPLE_SCALE;
 }
 
 function render3D() {
   if (!R3) return;
   const { renderer, camera, squares, pieces } = R3;
-  const w = $('scene').clientWidth || 480;
-  renderer.setSize(w, w, false);
+  const host = $('scene');
+  const w = host.clientWidth || 480, h = host.clientHeight || w;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
 
-  // Camera orbits the board. Black's side is seen when the board is flipped.
-  const th = (flipped ? Math.PI : 0) + orbitTheta, dist = 22;
-  camera.position.set(dist * Math.sin(th) * Math.cos(orbitPhi),
-                      dist * Math.sin(orbitPhi),
-                      dist * Math.cos(th) * Math.cos(orbitPhi));
-  camera.lookAt(0, 0.3, 0);
+  if (pov === 'fp') {
+    // First person: the camera sits at the seated player's eyes and looks at the board
+    const side = handSide() || 'w';
+    const hp = R3.people[side].head;
+    camera.fov = 62;
+    camera.updateProjectionMatrix();
+    camera.position.set(hp.x, hp.y, hp.z - Math.sign(hp.z) * 2.2);
+    camera.lookAt(0, -0.8, 0);
+  } else {
+    // Third person: the camera orbits the board. Black's side is seen when the board is flipped.
+    const th = (flipped ? Math.PI : 0) + orbitTheta, dist = 38 / zoom;
+    camera.fov = 40;
+    camera.updateProjectionMatrix();
+    camera.position.set(dist * Math.sin(th) * Math.cos(orbitPhi),
+                        dist * Math.sin(orbitPhi),
+                        dist * Math.cos(th) * Math.cos(orbitPhi));
+    camera.lookAt(0, 0, 0);                 // centre the board in the view
+  }
 
   // Squares: colours show the selection, the last move, legal targets, and check.
   const sh = SHAPES[style3], info = status(S);
@@ -1298,6 +1963,7 @@ function render3D() {
     const r = rowOf(s), c = colOf(s);
     let col = (r + c) % 2 === 0 ? sh.light : sh.dark;
     if (S.last && (s === S.last.from || s === S.last.to)) col = 0xd7c24a;
+    if (hint && (s === hint.from || s === hint.to)) col = 0x4fc3f7;
     if (legalFromSel.some(m => m.to === s)) col = 0x3aa35a;
     if (s === sel) col = 0xf7ec5a;
     if (s === kingSq) col = 0xe0443e;
@@ -1307,20 +1973,85 @@ function render3D() {
 
   // Pieces are rebuilt from the current position (the geometry and materials are cached).
   pieces.clear();
+  R3.held = null;
   for (let s = 0; s < 64; s++) {
     const p = S.board[s];
-    if (!p) continue;
+    if (!p || s === sel) continue;               // the selected piece is shown in the hand instead
     const g = pieceTemplate(p.t, p.c, style3).clone();
-    g.position.set(colOf(s) - 3.5, 0.1, rowOf(s) - 3.5);
+    const spot = pieceSpot(s);
+    g.position.set(spot.x, spot.y, spot.z);
     g.traverse(o => { o.userData.s = s; });
     pieces.add(g);
   }
+  if (sel !== null && S.board[sel] && handSide()) {
+    const p = S.board[sel];
+    const held = pieceTemplate(p.t, p.c, style3).clone();
+    held.traverse(o => { o.userData.held = true; });
+    pieces.add(held);
+    R3.held = held;
+    R3.heldSide = handSide();
+  }
+  updateVisibility();
+  if (tickHands()) startHandAnim();
+  applyPose();
+  setHandFade(true);
+  refreshFaces();
   renderer.render(R3.scene, camera);
+  if (pieceAnim) startPieceAnim();
+}
+
+/* ===================== PROFILE: RANKS AND COINS (saved in this browser) ===================== */
+const RANKS = [
+  { name: 'Pawn', min: 0 }, { name: 'Knight', min: 30 }, { name: 'Bishop', min: 80 },
+  { name: 'Rook', min: 150 }, { name: 'Queen', min: 250 }, { name: 'King', min: 400 }, { name: 'Grandmaster', min: 600 }
+];
+let profile = { coins: 0, points: 0, wins: 0, losses: 0, draws: 0 };
+try { profile = { ...profile, ...JSON.parse(localStorage.getItem('chess3d.profile') || '{}') }; } catch (e) { /* storage blocked: start fresh */ }
+function saveProfile() { try { localStorage.setItem('chess3d.profile', JSON.stringify(profile)); } catch (e) { /* ignore */ } }
+function rankOf(points) {
+  let r = RANKS[0];
+  for (const x of RANKS) if (points >= x.min) r = x;
+  return r;
+}
+function coinText() { return `Coins: ${profile.coins}  ·  Rank: ${rankOf(profile.points).name}`; }
+
+/* Rewards are given once per finished game against a bot or an online opponent. */
+let gameNo = 0, settledGame = -1;
+function checkGameEnd() {
+  if (mode === 'local' || settledGame === gameNo) return;
+  const st = status(S);
+  if (!st.over) return;
+  settledGame = gameNo;
+  const me = mode === 'ai' ? 'w' : myColor;
+  const winner = st.text.startsWith('Checkmate') ? (S.turn === 'w' ? 'b' : 'w') : null;
+  if (winner && winner === me) {
+    profile.wins++; profile.coins += 30;
+    profile.points += 10 + (mode === 'ai' ? level * 2 : 0);
+  } else if (!winner) {
+    profile.draws++; profile.coins += 10; profile.points += 3;
+  } else {
+    profile.losses++; profile.coins += 5;
+  }
+  saveProfile();
+  $('coinLine').textContent = coinText();
+}
+
+function renderProfile() {
+  const r = rankOf(profile.points);
+  const next = RANKS[RANKS.indexOf(r) + 1];
+  const pct = next ? Math.round(((profile.points - r.min) / (next.min - r.min)) * 100) : 100;
+  $('profileBox').innerHTML =
+    `<p class="help"><b>Rank:</b> ${r.name}</p>` +
+    `<p class="help"><b>Points:</b> ${profile.points}${next ? ` (next rank ${next.name} at ${next.min})` : ' (top rank)'}</p>` +
+    `<div class="bar"><span style="width:${pct}%"></span></div>` +
+    `<p class="help"><b>Coins:</b> ${profile.coins}</p>` +
+    `<p class="help"><b>Record:</b> ${profile.wins} wins, ${profile.draws} draws, ${profile.losses} losses</p>`;
 }
 
 /* ===================== MAIN MENU ===================== */
 function showPage(id) {
-  for (const p of ['mainMenu', 'aiPage', 'settingsPage', 'helpPage']) $(p).hidden = p !== id;
+  for (const p of ['mainMenu', 'aiPage', 'settingsPage', 'profilePage', 'helpPage']) $(p).hidden = p !== id;
+  if (id === 'profilePage') renderProfile();
 }
 function openMenu() { showPage('mainMenu'); $('menu').classList.add('show'); }
 function closeMenu() { $('menu').classList.remove('show'); }
@@ -1329,7 +2060,7 @@ function closeMenu() { $('menu').classList.remove('show'); }
 function startGame(m, lvl) {
   $('mode').value = m;
   $('mode').dispatchEvent(new Event('change'));
-  if (lvl) { $('level').value = lvl; $('level').dispatchEvent(new Event('change')); }
+  if (lvl !== undefined) { level = +lvl; $('level').value = level; }
   $('view3d').checked = $('mBoard').value === '3d';
   $('view3d').dispatchEvent(new Event('change'));
   $('style3d').value = $('mStyle').value;
@@ -1338,14 +2069,187 @@ function startGame(m, lvl) {
   closeMenu();
 }
 
+$('level').innerHTML = BOTS.map((b, i) => `<option value="${i}">${b.name}</option>`).join('');
+$('botList').innerHTML = BOTS.map((b, i) =>
+  `<button class="bot" data-start="ai" data-level="${i}"><span class="av" style="background:${b.color}">${b.name[0]}</span><span><b>${b.name}</b><small>${b.desc}</small></span></button>`).join('');
+$('floaters').innerHTML = Array.from({ length: 14 }, (_, i) =>
+  `<span style="left:${(i * 37) % 100}%;animation-delay:${-(i * 1.7) % 12}s;font-size:${28 + (i * 13) % 40}px">${'♔♕♖♗♘♙♚♛♜♝♞♟'[i % 12]}</span>`).join('');
 document.querySelectorAll('[data-page]').forEach(b => { b.onclick = () => showPage(b.dataset.page); });
 document.querySelectorAll('[data-start]').forEach(b => { b.onclick = () => startGame(b.dataset.start, b.dataset.level); });
 $('btnResume').onclick = closeMenu;
 $('btnMenu').onclick = openMenu;
+$('btnFull').onclick = () => {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+  else document.exitFullscreen?.();
+};
+document.addEventListener('fullscreenchange', () => {
+  const on = !!document.fullscreenElement;
+  $('btnFull').textContent = on ? 'Exit full screen' : 'Full screen';
+  document.body.classList.toggle('fs', on);
+  render();                                   // redraw the board or 3D scene at the new size
+});
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if ($('menu').classList.contains('show')) closeMenu(); else openMenu();
 });
+
+/* ===================== HELP, LEARN MODE, HINTS, TUTORIAL, ANIMATION ===================== */
+const PIECE_NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
+let hint = null, learnMode = false, pendingAnim = null, pieceAnim = null, pieceAnimating = false;
+
+function coach(text) { $('coach').textContent = text; }
+
+/* Plain-language explanation of move m, played from state st. */
+function explain(m, st) {
+  const p = st.board[m.from], who = p.c === 'w' ? 'White' : 'Black';
+  if (m.castle) return `${who} castles ${m.to > m.from ? 'on the king side' : 'on the queen side'}: the king moves two squares and the rook jumps over it.`;
+  let text = `${who}'s ${PIECE_NAME[p.t]} goes from ${algebraic(m.from)} to ${algebraic(m.to)}.`;
+  if (st.board[m.to] || m.ep) text += ' It captures a piece.';
+  if (m.promo) text += ` The pawn becomes a ${PIECE_NAME[m.promo]}.`;
+  return text;
+}
+
+/* Move rating, compared with the best move the computer finds:
+   !! brilliant, ! good, ?! dubious, ? mistake, ?? blunder. Returns '' when there is nothing to say. */
+function annotate(st, m) {
+  const sign = st.turn === 'w' ? 1 : -1;
+  const scores = legalMoves(st)
+    .map(x => ({ x, v: sign * search(applyMove(st, x), 1, -Infinity, Infinity) }))
+    .sort((a, b) => b.v - a.v);
+  if (scores.length < 2) return '';
+  const best = scores[0].v;
+  const mine = scores.find(e => e.x.from === m.from && e.x.to === m.to && e.x.promo === m.promo).v;
+  const loss = best - mine;
+  if (loss >= 300) return '??';
+  if (loss >= 120) return '?';
+  if (loss >= 50) return '?!';
+  if (loss < 15) {
+    const gap = best - scores[1].v;                 // how much better the best move is than the next one
+    if (gap >= 150) return '!!';
+    if (gap >= 40) return '!';
+    if (loss > 0) return '!?';                  // interesting: almost as good as the best move
+  }
+  return '';
+}
+
+/* Hint: the strongest move the Grandmaster bot finds, with the piece and squares to use. */
+function showHint() {
+  if (!S || status(S).over) return;
+  const m = aiPick(S, BOTS.length - 1);
+  hint = { from: m.from, to: m.to };
+  coach(`Hint: move the ${PIECE_NAME[S.board[m.from].t]} from ${algebraic(m.from)} to ${algebraic(m.to)}.`);
+  render();
+}
+
+const TUT = [
+  ['Welcome', 'This is chess. Two players take turns, and White starts. Your goal is to checkmate the other king.'],
+  ['Select a piece', 'Tap one of your pieces. The squares it can move to light up.'],
+  ['Move', 'Tap a lit square to move there. On a phone or with a mouse you can also drag the piece.'],
+  ['Capture', 'A piece that moves onto an enemy piece captures it. Captured pieces appear beside the board.'],
+  ['Check', 'When a king is attacked the game says Check. You must move the king or block the attack.'],
+  ['Special moves', 'Castling moves the king two squares toward a rook. A pawn that reaches the far side becomes a queen, rook, bishop or knight.'],
+  ['Winning', 'Checkmate wins the game: the king is attacked and cannot escape. Stalemate is a draw.'],
+  ['Tools', 'Use Hint for a good move, Learn mode for explanations, and Esc for the menu.']
+];
+let tutStep = 0;
+
+function renderTut() {
+  $('tutTitle').textContent = TUT[tutStep][0];
+  $('tutText').textContent = TUT[tutStep][1];
+  $('tutCount').textContent = `${tutStep + 1} / ${TUT.length}`;
+  $('tutPrev').disabled = tutStep === 0;
+  $('tutNext').textContent = tutStep === TUT.length - 1 ? 'Done' : 'Next';
+}
+function openTutorial() { tutStep = 0; renderTut(); $('tutorial').classList.add('show'); }
+function closeTutorial() { $('tutorial').classList.remove('show'); }
+$('tutNext').onclick = () => { if (tutStep === TUT.length - 1) closeTutorial(); else { tutStep++; renderTut(); } };
+$('tutPrev').onclick = () => { if (tutStep > 0) { tutStep--; renderTut(); } };
+$('tutClose').onclick = closeTutorial;
+$('btnTut').onclick = openTutorial;
+$('btnTutMenu').onclick = () => { closeMenu(); openTutorial(); };
+$('btnHint').onclick = showHint;
+$('btnHelp').onclick = () => { openMenu(); showPage('helpPage'); };
+$('showVals').onchange = () => { document.body.classList.toggle('nov', !$('showVals').checked); };
+$('learn').onchange = () => {
+  learnMode = $('learn').checked;
+  coach(learnMode ? 'Learn mode is on. I will explain each move.' : '');
+};
+
+/* 3D: a piece slides from its old square to the new one, with a small hop. */
+function pieceSpot(s) {
+  const x = colOf(s) - 3.5, z = rowOf(s) - 3.5;
+  if (!pieceAnim || s !== pieceAnim.to) return { x, y: 0.1, z };
+  const t = Math.min(1, (performance.now() - pieceAnim.t0) / 320);
+  const k = 1 - Math.pow(1 - t, 3);
+  const fx = colOf(pieceAnim.from) - 3.5, fz = rowOf(pieceAnim.from) - 3.5;
+  return { x: fx + (x - fx) * k, y: 0.1 + Math.sin(Math.PI * k) * 1.2, z: fz + (z - fz) * k };
+}
+
+function startPieceAnim() {
+  if (!pieceAnim || pieceAnimating) return;
+  pieceAnimating = true;
+  const step = () => {
+    render3D();
+    if (pieceAnim && performance.now() - pieceAnim.t0 < 320) requestAnimationFrame(step);
+    else { pieceAnim = null; pieceAnimating = false; if (R3) render3D(); }
+  };
+  requestAnimationFrame(step);
+}
+
+/* ===================== MATCH RESULT: the result and the rating count for each side ===================== */
+let resultShownFor = -1;
+const RATING_ORDER = ['!!', '!', '!?', '?!', '?', '??'];
+
+function checkResult() {
+  if (resultShownFor === gameNo || !status(S).over) return;
+  resultShownFor = gameNo;
+  setTimeout(showResult, 500);                       // let the last move be seen first
+}
+
+function showResult() {
+  const counts = { w: {}, b: {} };
+  S.nags.forEach((n, i) => {                         // even positions are White's moves, odd are Black's
+    if (!n) return;
+    const side = i % 2 === 0 ? 'w' : 'b';
+    counts[side][n] = (counts[side][n] || 0) + 1;
+  });
+  const line = side => RATING_ORDER.map(n =>
+    `<span class="rbadge" style="background:${NAG_COLOR[n]}">${n}</span> ${counts[side][n] || 0}`).join('&nbsp;&nbsp;');
+  $('resultTitle').textContent = status(S).text || 'Game over';
+  $('resultBody').innerHTML =
+    `<p class="help"><b>White</b><br>${line('w')}</p>` +
+    `<p class="help"><b>Black</b><br>${line('b')}</p>`;
+  $('result').classList.add('show');
+}
+$('resultClose').onclick = () => $('result').classList.remove('show');
+$('resultNew').onclick = () => { $('result').classList.remove('show'); newGame(false); };
+
+/* ===================== THEMES (change the whole colour scheme) ===================== */
+const THEMES = {
+  classic: { ui: { bg: '#1f1b18', panel: '#2c2622', light: '#eeddc0', dark: '#b07a4f' }, sq: [0xeedcb8, 0xb07a4f], piece: [0xf4ead8, 0x2a1d14] },
+  ocean:   { ui: { bg: '#0c1a2a', panel: '#17293f', light: '#dfe9f3', dark: '#4f7ca8' }, sq: [0xdfe9f3, 0x4f7ca8], piece: [0xf2f7fb, 0x1d2f44] },
+  marble:  { ui: { bg: '#18181b', panel: '#26262c', light: '#ececf0', dark: '#8c8f99' }, sq: [0xececf0, 0x8c8f99], piece: [0xfafafa, 0x222226] },
+  forest:  { ui: { bg: '#131b12', panel: '#1f2d1c', light: '#e6e8c8', dark: '#6b8a4a' }, sq: [0xe6e8c8, 0x6b8a4a], piece: [0xf1efd9, 0x1d2a14] }
+};
+
+function applyTheme(name) {
+  const t = THEMES[name] || THEMES.classic;
+  const st = document.documentElement.style;
+  st.setProperty('--bg', t.ui.bg);
+  st.setProperty('--panel', t.ui.panel);
+  st.setProperty('--light', t.ui.light);
+  st.setProperty('--dark', t.ui.dark);
+  for (const k of Object.keys(SHAPES)) {          // 3D board and pieces
+    SHAPES[k].light = t.sq[0];
+    SHAPES[k].dark = t.sq[1];
+    SHAPES[k].white = t.piece[0];
+    SHAPES[k].black = t.piece[1];
+  }
+  if (R3) { R3.tpl = {}; R3.mats = {}; }          // rebuild the pieces in the new colours
+  render();
+}
+$('mTheme').onchange = () => applyTheme($('mTheme').value);
+applyTheme('classic');
 
 newGame(false);
 </script>
