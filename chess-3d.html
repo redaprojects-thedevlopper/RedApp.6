@@ -918,12 +918,12 @@ const SEARCH_MATE = 100000;
 
 /* ===================== BOTS (six opponents with different styles) ===================== */
 const BOTS = [
-  { name: 'Pawn Pusher', color: '#c9a13b', desc: 'Easy. Loves pushing pawns, makes mistakes.', depth: 1, noise: 25, think: 900, blunder: 0.25, style: { center: 4, advance: 6, king: 0 } },
-  { name: 'Knight Rider', color: '#4a7bb5', desc: 'Easy. Jumps into the action.', depth: 1, noise: 12, think: 1200, blunder: 0.15, style: { center: 12, advance: 2, king: 0 } },
-  { name: 'The Tactician', color: '#6b8e4e', desc: 'Medium. Looks two moves ahead.', depth: 2, noise: 6, think: 1500, blunder: 0.06, style: { center: 8, advance: 2, king: 10 } },
-  { name: 'The Fortress', color: '#8a6a4f', desc: 'Medium. Defends and keeps the king safe.', depth: 2, noise: 4, think: 1800, blunder: 0.05, style: { center: 2, advance: -3, king: 40 } },
-  { name: 'The Attacker', color: '#b5483b', desc: 'Hard. Presses forward aggressively.', depth: 3, noise: 8, think: 2000, blunder: 0.02, style: { center: 10, advance: 8, king: 0 } },
-  { name: 'Grandmaster', color: '#5b4b8a', desc: 'Hardest. Deepest search, almost no mistakes.', depth: 3, noise: 0, think: 2500, blunder: 0, style: { center: 10, advance: 3, king: 15 } }
+  { name: 'Pawn Pusher', elo: 600, color: '#c9a13b', desc: 'Easy. Loves pushing pawns, makes mistakes.', depth: 1, noise: 25, think: 900, blunder: 0.25, style: { center: 4, advance: 6, king: 0 } },
+  { name: 'Knight Rider', elo: 800, color: '#4a7bb5', desc: 'Easy. Jumps into the action.', depth: 1, noise: 12, think: 1200, blunder: 0.15, style: { center: 12, advance: 2, king: 0 } },
+  { name: 'The Tactician', elo: 1100, color: '#6b8e4e', desc: 'Medium. Looks two moves ahead.', depth: 2, noise: 6, think: 1500, blunder: 0.06, style: { center: 8, advance: 2, king: 10 } },
+  { name: 'The Fortress', elo: 1200, color: '#8a6a4f', desc: 'Medium. Defends and keeps the king safe.', depth: 2, noise: 4, think: 1800, blunder: 0.05, style: { center: 2, advance: -3, king: 40 } },
+  { name: 'The Attacker', elo: 1400, color: '#b5483b', desc: 'Hard. Presses forward aggressively.', depth: 3, noise: 8, think: 2000, blunder: 0.02, style: { center: 10, advance: 8, king: 0 } },
+  { name: 'Grandmaster', elo: 1700, color: '#5b4b8a', desc: 'Hardest. Deepest search, almost no mistakes.', depth: 3, noise: 0, think: 2500, blunder: 0, style: { center: 10, advance: 3, king: 15 } }
 ];let botStyle = BOTS[0].style;
 
 /* Material in centipawns, plus each bot's style: centre, forward movement, and a safe king. */
@@ -999,4 +999,1740 @@ function scheduleAI() {
   clearTimeout(aiTimer); aiTimer = null;
   if (status(S).over) return;
   let idx = null;
-  if (mode === 'ai' && S.turn === 'b') idx =
+  if (mode === 'ai' && S.turn === 'b') idx = level;
+  if (mode === 'self' && !selfPaused) idx = +$(S.turn === 'w' ? 'selfW' : 'selfB').value;
+  if (idx === null) return;
+  const wait = mode === 'self' ? 700 + Math.random() * 600 : 500 + Math.random() * BOTS[idx].think;
+  aiTimer = setTimeout(() => {                        // the bot takes time to think
+    aiTimer = null;
+    if (mode === 'self' && selfPaused) return;
+    const m = aiPick(S, idx);
+    if (m) commit(m, true);
+  }, wait);
+}
+
+/* ----- Voice and camera for online games: they travel over the same WebRTC connection ----- */
+let localStream = null, localTex = null, remoteTex = null;
+const localVideo = $('localVideo'), remoteVideo = $('remoteVideo'), remoteAudio = $('remoteAudio');
+
+function camMsg(e) {
+  switch (e && e.name) {
+    case 'NotAllowedError': return 'Camera or mic blocked. Click the camera icon in the address bar and allow access.';
+    case 'NotFoundError': return 'No camera or mic was found on this device.';
+    case 'NotReadableError': return 'The camera is being used by another app. Close it and try again.';
+    default: return 'The camera or mic is not available.';
+  }
+}
+
+async function ensureMedia() {
+  if (localStream) return localStream;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    netMsg('This browser cannot use the camera or mic.');
+    return null;
+  }
+  try {
+    localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: { width: 320, height: 320, facingMode: 'user' } });
+  } catch (e) {
+    try {
+      localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      netMsg(camMsg(e) + ' Voice only.');
+    } catch (e2) {
+      netMsg(camMsg(e2) + ' You can still play.');
+      return null;
+    }
+  }
+  localVideo.srcObject = localStream;
+  localVideo.style.display = localStream.getVideoTracks().length ? 'block' : 'none';
+  localVideo.play().catch(() => {});
+  localTex = new THREE.VideoTexture(localVideo);
+  return localStream;
+}
+
+function addLocalTracks(p) {
+  if (localStream) localStream.getTracks().forEach(t => p.addTrack(t, localStream));
+}
+
+function attachRemote(st) {
+  if (!st) { remoteAudio.srcObject = null; remoteVideo.srcObject = null; return; }
+  remoteAudio.srcObject = st;
+  remoteVideo.srcObject = st;
+  remoteAudio.play().catch(() => {});
+  remoteVideo.play().catch(() => {});
+  if (!remoteTex) remoteTex = new THREE.VideoTexture(remoteVideo);
+}
+
+/* Shows each player's camera on their face. Faces are hidden from your own first-person view. */
+function refreshFaces() {
+  if (!R3) return;
+  const own = handSide() || 'w';
+  const camOn = !!(localStream && localStream.getVideoTracks().some(t => t.enabled));
+  for (const side of ['w', 'b']) {
+    const p = R3.people[side];
+    let tex = null;
+    const mine = mode === 'online' ? side === myColor : side === own;
+    if (mine) tex = camOn ? localTex : avatarTex;
+    else if (mode === 'online') tex = remoteTex || remoteAvatarTex;
+    if (p.face.material.map !== tex) {
+      p.face.material.map = tex;
+      p.face.material.needsUpdate = true;
+    }
+    p.face.material.color.setHex(tex ? 0xffffff : 0x2a2a2a);
+    p.face.visible = !(pov === 'fp' && side === own);
+  }
+}
+
+$('btnMic').onclick = async () => {
+  const st = await ensureMedia();
+  const t = st && st.getAudioTracks()[0];
+  if (!t) return;
+  t.enabled = !t.enabled;
+  $('btnMic').textContent = t.enabled ? '🎤 Mic on' : '🔇 Mic off';
+};
+$('btnCam').onclick = async () => {
+  const st = await ensureMedia();
+  const t = st && st.getVideoTracks()[0];
+  if (!t) return;
+  t.enabled = !t.enabled;
+  $('btnCam').textContent = t.enabled ? '📷 Camera on' : '📷 Camera off';
+  refreshFaces();
+};
+
+/* ----- Online play: room codes through Supabase, then WebRTC between the two browsers -----
+   1. Host creates a room. Their connection offer is saved under a 4-letter code.
+   2. Friend types the code. Their reply is saved to the same room.
+   3. Host sees the reply and connects. Moves then travel directly between the two browsers. */
+const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const sbHeaders = { apikey: SB_KEY, 'Content-Type': 'application/json' };
+const sbUrl = q => `${SB_URL}/rest/v1/chess_rooms${q}`;
+
+const makeCode = () => Array.from({ length: 4 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
+const netMsg = t => { $('netMsg').textContent = t; };
+
+async function sbInsert(code, offer) {
+  return fetch(sbUrl(''), { method: 'POST', headers: { ...sbHeaders, Prefer: 'return=minimal' },
+    body: JSON.stringify({ code, offer }) });
+}
+async function sbGet(code) {
+  const r = await fetch(sbUrl(`?code=eq.${code}&select=offer,answer`), { headers: sbHeaders });
+  const rows = await r.json();
+  return rows[0] || null;
+}
+async function sbSetAnswer(code, answer) {
+  return fetch(sbUrl(`?code=eq.${code}`), { method: 'PATCH', headers: { ...sbHeaders, Prefer: 'return=minimal' },
+    body: JSON.stringify({ answer }) });
+}
+function sbDelete(code) {
+  return fetch(sbUrl(`?code=eq.${code}`), { method: 'DELETE', headers: sbHeaders }).catch(() => {});
+}
+
+function newPC() {
+  const p = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+  p.onconnectionstatechange = () => {
+    if (p.connectionState === 'failed' || p.connectionState === 'disconnected') netMsg('Connection lost.');
+  };
+  p.ontrack = e => attachRemote(e.streams[0]);
+  return p;
+}
+
+/* Wait until all network addresses are collected, so the saved description is complete. */
+function waitIce(p) {
+  return new Promise(res => {
+    if (p.iceGatheringState === 'complete') return res();
+    p.addEventListener('icegatheringstatechange', () => { if (p.iceGatheringState === 'complete') res(); });
+  });
+}
+
+function closeNet() {
+  clearInterval(pollTimer); pollTimer = null;
+  attachRemote(null);
+  if (roomCode) { sbDelete(roomCode); roomCode = null; }
+  if (dc) dc.close();
+  if (pc) pc.close();
+  dc = pc = null;
+  myColor = null;
+  $('roomCode').textContent = '';
+}
+
+function send(obj) {
+  if (dc && dc.readyState === 'open') dc.send(JSON.stringify(obj));
+}
+
+function hookChannel(ch) {
+  dc = ch;
+  ch.onopen = () => {
+    $('roomCode').textContent = '';
+    netMsg('Connected. You play ' + (myColor === 'w' ? 'White' : 'Black') + '.');
+    flipped = myColor === 'b';
+    newGame(true);
+    send({ type: 'hello', name: myName, avatar: myAvatarUrl || null });
+  };
+  ch.onclose = () => netMsg('Opponent disconnected.');
+  ch.onmessage = e => onNet(JSON.parse(e.data));
+}
+
+/* Apply a move or new-game message from the other player. */
+function onNet(msg) {
+  if (msg.type === 'move') {
+    const m = legalMoves(S).find(x => x.from === msg.from && x.to === msg.to && x.promo === msg.promo);
+    if (m) commit(m, true);
+  } else if (msg.type === 'hello') {
+    remoteName = msg.name || 'Opponent';
+    if (msg.avatar) imageTexture(msg.avatar, t => { remoteAvatarTex = t; refreshFaces(); });
+    chatLine('System', remoteName + ' joined.');
+  } else if (msg.type === 'chat') {
+    chatLine(remoteName, msg.text);
+  } else if (msg.type === 'emote') {
+    chatLine(remoteName, msg.e);
+    showBubble(myColor === 'w' ? 'b' : 'w', msg.e);
+  } else if (msg.type === 'hand') {
+    remoteHand(msg);
+  } else if (msg.type === 'new') {
+    newGame(true);
+  }
+}
+
+async function hostGame() {
+  await ensureMedia();
+  closeNet();
+  pc = newPC();
+  addLocalTracks(pc);
+  myColor = 'w';
+  hookChannel(pc.createDataChannel('chess'));
+  await pc.setLocalDescription(await pc.createOffer());
+  await waitIce(pc);
+  for (let i = 0; i < 8 && !roomCode; i++) {        // retry if a random code is already taken
+    const code = makeCode();
+    const r = await sbInsert(code, pc.localDescription.sdp);
+    if (r.ok) roomCode = code;
+  }
+  if (!roomCode) return netMsg('Could not create a room. Check your connection and try again.');
+  $('roomCode').textContent = roomCode;
+  netMsg('Share this code with your friend. Waiting for them to join...');
+  pollTimer = setInterval(pollAnswer, 1500);
+}
+
+async function pollAnswer() {
+  if (!roomCode || !pc || pc.remoteDescription) return;
+  const row = await sbGet(roomCode).catch(() => null);
+  if (row && row.answer && !pc.remoteDescription) {
+    clearInterval(pollTimer); pollTimer = null;
+    await pc.setRemoteDescription({ type: 'answer', sdp: row.answer });
+    netMsg('Friend joined. Connecting...');
+    sbDelete(roomCode);
+    roomCode = null;
+  }
+}
+
+async function joinGame(input) {
+  const code = input.trim().toUpperCase();
+  if (code.length !== 4) return netMsg('Room codes have 4 letters or numbers.');
+  const row = await sbGet(code);
+  if (!row) return netMsg('No room with that code. Check it and try again.');
+  if (row.answer) return netMsg('That room is already full.');
+  await ensureMedia();
+  closeNet();
+  pc = newPC();
+  addLocalTracks(pc);
+  myColor = 'b';
+  pc.ondatachannel = e => hookChannel(e.channel);
+  await pc.setRemoteDescription({ type: 'offer', sdp: row.offer });
+  await pc.setLocalDescription(await pc.createAnswer());
+  await waitIce(pc);
+  const r = await sbSetAnswer(code, pc.localDescription.sdp);
+  if (!r.ok) return netMsg('Could not join. The room may have just filled up.');
+  netMsg('Joined. Connecting...');
+}
+
+$('mode').onchange = () => {
+  mode = $('mode').value;
+  closeNet();
+  $('netBox').hidden = mode !== 'online';
+  $('selfRow').hidden = mode !== 'self';
+  flipped = false;
+  newGame(false);
+};
+$('level').onchange = () => { level = +$('level').value; };
+$('btnHost').onclick = () => hostGame().catch(e => netMsg('Error: ' + e.message));
+$('btnJoin').onclick = () => joinGame($('codeIn').value).catch(e => netMsg('Error: ' + e.message));
+$('codeIn').onkeydown = e => { if (e.key === 'Enter') $('btnJoin').click(); };
+
+/* =====================================================================
+   3D VIEW (three.js, loaded from cdnjs). Three piece models: Classic, Modern, Stone.
+   Each style has its own proportions and materials. Tap a square or piece to play.
+   Drag on the board to turn the camera.
+   ===================================================================== */
+let view3D = false, style3 = 'classic', R3 = null;
+let brightness = 0.6;   // exposure: lower is darker
+let orbitTheta = 0.55, orbitPhi = 0.8, dragStart = null;
+let pov = 'third';
+let fpYaw = 0, fpPitch = -0.45;         // first-person look direction (radians)
+let zoom = 2.0;                          // 3D zoom: higher makes the board look bigger                      // 'third' or 'fp' (first person)
+
+const SHAPES = {
+  classic: { w: 1.00, h: 1.00, rough: 0.5, metal: 0.0, light: 0xeedcb8, dark: 0xb07a4f, white: 0xf4ead8, black: 0x2a1d14 },
+  modern:  { w: 0.85, h: 1.10, rough: 0.2, metal: 0.4, light: 0xdfe6ee, dark: 0x5c7a99, white: 0xffffff, black: 0x34404f },
+  stone:   { w: 1.20, h: 0.90, rough: 0.95, metal: 0.0, light: 0xb9b3a2, dark: 0x6d675a, white: 0xd9d4c7, black: 0x4b4840 }
+};
+
+/* Turned profiles: [radius, height] from the base upwards. */
+const PROFILES = {
+  b: [[0.30,0.05],[0.24,0.12],[0.16,0.22],[0.13,0.34],[0.17,0.44],[0.21,0.52],[0.16,0.6],[0.11,0.7],[0.14,0.8],[0.2,0.9],[0.1,0.98],[0.0,1.02]],
+  q: [[0.30,0.05],[0.24,0.12],[0.15,0.24],[0.12,0.4],[0.16,0.6],[0.27,0.78],[0.22,0.9],[0.14,0.98],[0.2,1.0],[0.22,1.02],[0.0,1.02]],
+  k: [[0.30,0.05],[0.24,0.12],[0.15,0.24],[0.12,0.4],[0.16,0.6],[0.26,0.78],[0.2,0.9],[0.14,0.96],[0.18,0.99],[0.2,1.0],[0.0,1.0]],
+  r: [[0.30,0.05],[0.24,0.12],[0.18,0.22],[0.17,0.7],[0.2,0.82],[0.24,0.9],[0.24,0.93],[0.0,0.93]],
+  p: [[0.28,0.05],[0.25,0.1],[0.18,0.14],[0.12,0.28],[0.1,0.4],[0.18,0.48],[0.2,0.52],[0.1,0.56],[0.0,0.56]]
+};
+
+/* Knight: a horse head profile with a bevelled extrusion. Faces +x. */
+function knightGeometry() {
+  const sh = new THREE.Shape();
+  sh.moveTo(-0.32, 0.05);
+  sh.lineTo(0.32, 0.05);
+  sh.lineTo(0.3, 0.25);
+  sh.bezierCurveTo(0.34, 0.4, 0.44, 0.6, 0.42, 0.85);
+  sh.lineTo(0.36, 0.98);
+  sh.lineTo(0.22, 1.22);
+  sh.bezierCurveTo(0.12, 1.16, 0.02, 1.12, -0.06, 1.08);
+  sh.bezierCurveTo(-0.2, 1.02, -0.24, 0.94, -0.2, 0.82);
+  sh.bezierCurveTo(-0.26, 0.6, -0.3, 0.35, -0.32, 0.05);
+  const g = new THREE.ExtrudeGeometry(sh, {
+    depth: 0.2, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 3, curveSegments: 16
+  });
+  g.translate(0, 0, -0.1);
+  return g;
+}
+
+/* Builds one piece from several parts: plinth, body, rings, and the details that identify it. */
+function buildPiece(t, c, style) {
+  const sh = SHAPES[style];
+  const group = new THREE.Group();
+  const mat = pieceMat(c, style);
+  const dark = R3.darkMat;
+  const add = (geo, m, x = 0, y = 0, z = 0) => {
+    const mesh = new THREE.Mesh(geo, m);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    return mesh;
+  };
+  const ring = (r, tube, y) => {
+    const m = add(new THREE.TorusGeometry(r, tube, 14, 48), mat, 0, y, 0);
+    m.rotation.x = Math.PI / 2;
+    return m;
+  };
+  const turned = pts => new THREE.LatheGeometry(
+    new THREE.SplineCurve(pts.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(60), 64);
+
+  // Plinth with a rounded rim
+  add(new THREE.CylinderGeometry(0.38, 0.42, 0.06, 64), mat, 0, 0.03, 0);
+  ring(0.38, 0.025, 0.06);
+
+  if (t === 'p') {
+    add(turned(PROFILES.p), mat);
+    ring(0.13, 0.03, 0.28);
+    ring(0.19, 0.025, 0.5);
+    add(new THREE.SphereGeometry(0.16, 40, 28), mat, 0, 0.7, 0);
+    ring(0.12, 0.02, 0.56);
+  } else if (t === 'n') {
+    // Horse head built from ellipsoids, a leaning neck, a mane, ears, and an eye
+    const sph = new THREE.SphereGeometry(1, 28, 20);
+    const ell = (x, y, z, sx, sy, sz, rz = 0, m = mat) => {
+      const e = add(sph, m, x, y, z);
+      e.scale.set(sx, sy, sz);
+      e.rotation.z = rz;
+      return e;
+    };
+    ell(0, 0.2, 0, 0.3, 0.2, 0.23);                          // base of the body
+    ell(0.04, 0.42, 0, 0.3, 0.26, 0.23, -0.2);               // chest
+    const neck = add(new THREE.CylinderGeometry(0.15, 0.25, 0.85, 32), mat, 0.16, 0.72, 0);
+    neck.rotation.z = -0.5;                                  // neck leans forward
+    for (let i = 0; i < 6; i++) {                            // mane along the crest
+      const u = i / 5;
+      ell(-0.08 + u * 0.2, 0.5 + u * 0.55, 0, 0.08, 0.12, 0.1, -0.5);
+    }
+    ell(0.3, 1.02, 0, 0.26, 0.18, 0.17, -0.55);              // skull
+    ell(0.5, 0.86, 0, 0.2, 0.12, 0.13, -0.6);                // muzzle
+    ell(0.44, 0.7, 0, 0.16, 0.08, 0.1, -0.4);                // jaw
+    for (const z of [-0.08, 0.08]) {                         // ears
+      const ear = add(new THREE.ConeGeometry(0.05, 0.22, 12), mat, 0.12, 1.28, z);
+      ear.rotation.z = 0.5;
+    }
+    ell(0.36, 1.06, 0.15, 0.035, 0.035, 0.035, 0, dark);     // eye
+    ell(0.62, 0.86, 0.07, 0.025, 0.02, 0.025, 0, dark);      // nostril
+    ring(0.3, 0.02, 0.08);
+  } else if (t === 'b') {
+    add(turned(PROFILES.b), mat);
+    ring(0.21, 0.03, 0.52);
+    ring(0.14, 0.025, 0.8);
+    add(new THREE.SphereGeometry(0.07, 24, 18), mat, 0, 1.08, 0);
+    add(new THREE.SphereGeometry(0.03, 12, 10), mat, 0, 1.16, 0);            // finial
+    add(new THREE.BoxGeometry(0.035, 0.2, 0.03), dark, 0, 0.9, 0.19).rotation.z = 0.6;   // mitre slit
+  } else if (t === 'r') {
+    add(turned(PROFILES.r), mat);
+    ring(0.24, 0.03, 0.9);
+    add(new THREE.CylinderGeometry(0.28, 0.28, 0.14, 48), mat, 0, 0.99, 0);
+    ring(0.28, 0.02, 1.06);
+    for (let i = 0; i < 8; i++) {                                           // battlements
+      const a = i * Math.PI / 4;
+      const m = add(new THREE.BoxGeometry(0.12, 0.16, 0.12), mat, Math.cos(a) * 0.23, 1.14, Math.sin(a) * 0.23);
+      m.rotation.y = -a;
+    }
+  } else if (t === 'q') {
+    add(turned(PROFILES.q), mat);
+    ring(0.27, 0.025, 0.78);
+    ring(0.22, 0.02, 0.9);
+    for (let i = 0; i < 8; i++) {                                           // crown points
+      const a = i * Math.PI / 4;
+      add(new THREE.SphereGeometry(0.055, 16, 12), mat, Math.cos(a) * 0.2, 1.06, Math.sin(a) * 0.2);
+      add(new THREE.ConeGeometry(0.04, 0.12, 12), mat, Math.cos(a) * 0.2, 1.16, Math.sin(a) * 0.2);
+    }
+    add(new THREE.SphereGeometry(0.09, 28, 20), mat, 0, 1.2, 0);
+  } else if (t === 'k') {
+    add(turned(PROFILES.k), mat);
+    ring(0.26, 0.03, 0.78);
+    add(new THREE.CylinderGeometry(0.2, 0.2, 0.08, 48), mat, 0, 1.0, 0);
+    ring(0.2, 0.025, 1.04);
+    add(new THREE.BoxGeometry(0.06, 0.32, 0.06), mat, 0, 1.22, 0);          // cross
+    add(new THREE.BoxGeometry(0.22, 0.06, 0.06), mat, 0, 1.26, 0);
+  }
+  group.scale.set(sh.w, sh.h, sh.w);
+  return group;
+}
+
+/* Each piece template is built once per style, colour and type, then cloned onto the board. */
+function pieceTemplate(t, c, style) {
+  const key = style + c + t;
+  if (!R3.tpl[key]) R3.tpl[key] = buildPiece(t, c, style);
+  return R3.tpl[key];
+}
+
+function pieceMat(c, style) {
+  const key = style + c;
+  if (!R3.mats[key]) {
+    const sh = SHAPES[style];
+    R3.mats[key] = new THREE.MeshPhysicalMaterial({ clearcoat: 0.8, clearcoatRoughness: 0.15, envMap: R3.env, envMapIntensity: 0.45,
+      color: c === 'w' ? sh.white : sh.black, roughness: sh.rough, metalness: sh.metal
+    });
+  }
+  return R3.mats[key];
+}
+
+/* ===================== ROOM AND TABLE =====================
+   Textures are drawn on canvases, so no image files are needed. */
+let seedR = 12345;
+const rnd = () => (seedR = (seedR * 16807) % 2147483647) / 2147483647;
+
+function makeTexture(w, h, draw, rx = 1, ry = 1) {
+  const cv = document.createElement('canvas');
+  cv.width = w; cv.height = h;
+  draw(cv.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(rx, ry);
+  t.anisotropy = 8;
+  t.encoding = THREE.sRGBEncoding;
+  return t;
+}
+
+function drawWood(ctx, w, h, base, planks) {
+  ctx.fillStyle = base; ctx.fillRect(0, 0, w, h);
+  const pw = w / planks;
+  for (let i = 0; i < planks; i++) {
+    ctx.globalAlpha = 0.08 + rnd() * 0.12;
+    ctx.fillStyle = rnd() > 0.5 ? '#000' : '#fff';
+    ctx.fillRect(i * pw, 0, pw, h);
+    ctx.globalAlpha = 0.5;
+    ctx.fillStyle = '#2a1608';
+    ctx.fillRect(i * pw, 0, 2, h);
+    for (let g = 0; g < 14; g++) {
+      ctx.globalAlpha = 0.1 + rnd() * 0.1;
+      ctx.strokeStyle = '#2a1608';
+      ctx.lineWidth = 1 + rnd() * 2;
+      const x0 = i * pw + rnd() * pw;
+      ctx.beginPath();
+      ctx.moveTo(x0, 0);
+      ctx.bezierCurveTo(x0 + (rnd() - 0.5) * 18, h * 0.3, x0 + (rnd() - 0.5) * 18, h * 0.7, x0 + (rnd() - 0.5) * 10, h);
+      ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawWallpaper(ctx, w, h) {
+  ctx.fillStyle = '#5b4a3a'; ctx.fillRect(0, 0, w, h);
+  for (let y = 0; y < h; y += 64) {
+    for (let x = ((y / 64) % 2) ? 32 : 0; x < w; x += 64) {
+      ctx.globalAlpha = 0.25; ctx.fillStyle = '#d9b77e';
+      ctx.beginPath(); ctx.arc(x + 32, y + 32, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.15; ctx.fillStyle = '#fff3d6';
+      ctx.beginPath(); ctx.arc(x + 32, y + 32, 4, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawRug(ctx, w, h) {
+  ctx.fillStyle = '#7a2b2b'; ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = '#d8b26a'; ctx.lineWidth = 14; ctx.strokeRect(20, 20, w - 40, h - 40);
+  ctx.lineWidth = 6; ctx.strokeRect(44, 44, w - 88, h - 88);
+  ctx.fillStyle = '#3b1c1c'; ctx.fillRect(70, 70, w - 140, h - 140);
+  ctx.fillStyle = '#d8b26a';
+  for (let x = 110; x < w - 100; x += 56) for (let y = 110; y < h - 100; y += 56) {
+    ctx.beginPath();
+    ctx.moveTo(x, y - 14); ctx.lineTo(x + 14, y); ctx.lineTo(x, y + 14); ctx.lineTo(x - 14, y);
+    ctx.fill();
+  }
+}
+
+function drawPainting(ctx, w, h) {
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, '#2e4a6b'); g.addColorStop(1, '#d89b5a');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#e9b872';
+  ctx.beginPath(); ctx.arc(w * 0.7, h * 0.35, h * 0.14, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#243a2a';
+  ctx.beginPath(); ctx.moveTo(0, h); ctx.lineTo(w * 0.3, h * 0.55); ctx.lineTo(w * 0.55, h); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(w * 0.4, h); ctx.lineTo(w * 0.8, h * 0.6); ctx.lineTo(w, h); ctx.fill();
+}
+
+/* Reflection map: a warm room-like environment, so glossy pieces and wood reflect something real. */
+function makeEnv(renderer) {
+  const pm = new THREE.PMREMGenerator(renderer);
+  const es = new THREE.Scene();
+  es.background = new THREE.Color(0x8a7a66);
+  es.add(new THREE.Mesh(new THREE.SphereGeometry(30, 32, 16),
+    new THREE.MeshBasicMaterial({ color: 0x9c8c78, side: THREE.BackSide })));
+  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(16, 10), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  ceiling.position.set(0, 14, 0);
+  ceiling.rotation.x = Math.PI / 2;
+  es.add(ceiling);
+  const win = new THREE.Mesh(new THREE.PlaneGeometry(10, 8), new THREE.MeshBasicMaterial({ color: 0xd8ecff }));
+  win.position.set(-14, 4, 0);
+  win.rotation.y = Math.PI / 2;
+  es.add(win);
+  const tex = pm.fromScene(es, 0.04).texture;
+  pm.dispose();
+  return tex;
+}
+
+function buildRoom(scene, env) {
+  const put = (geo, mat, x, y, z, cast = true) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.castShadow = cast;
+    m.receiveShadow = true;
+    scene.add(m);
+    return m;
+  };
+  const std = (map, rough = 0.8) => new THREE.MeshStandardMaterial({ map, roughness: rough, envMap: env, envMapIntensity: 0.25 });
+  // Wood with a bump map drawn from the same grain, so the planks look physically rough.
+  const woodMat = (base, planks, rep, rough) => {
+    const t = makeTexture(512, 512, (c, w, h) => drawWood(c, w, h, base, planks), rep, rep);
+    return new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 0.02, roughness: rough, envMap: env, envMapIntensity: 0.25 });
+  };
+  const FLOOR = -12, HALF = 42;
+  const trim = std(makeTexture(256, 256, (c, w, h) => drawWood(c, w, h, '#4a2c16', 4)), 0.5);
+
+  scene.add(new THREE.HemisphereLight(0xfff1dc, 0x3a2a1a, 0.2));
+  // Sunlight through the window, and a cool rim light for depth
+  const sun = new THREE.DirectionalLight(0xfff0d8, 0.25);
+  sun.position.set(-6, 10, -20);
+  scene.add(sun);
+  const rim = new THREE.DirectionalLight(0xbfd8ff, 0.12);
+  rim.position.set(-10, 6, 12);
+  scene.add(rim);
+
+  // Floor, rug, walls and rail
+  const floor = put(new THREE.PlaneGeometry(90, 90),
+    woodMat('#8a5a34', 10, 6, 0.55), 0, FLOOR, 0, false);
+  floor.rotation.x = -Math.PI / 2;
+  const rug = put(new THREE.PlaneGeometry(24, 16), std(makeTexture(512, 384, drawRug)), 0, FLOOR + 0.02, 0, false);
+  rug.rotation.x = -Math.PI / 2;
+
+  const wallMat = std(makeTexture(512, 512, drawWallpaper, 4, 4), 0.95);
+  put(new THREE.PlaneGeometry(84, 40), wallMat, 0, 8, -HALF, false);
+  put(new THREE.PlaneGeometry(84, 40), wallMat, -HALF, 8, 0, false).rotation.y = Math.PI / 2;
+  put(new THREE.PlaneGeometry(84, 40), wallMat, HALF, 8, 0, false).rotation.y = -Math.PI / 2;
+  put(new THREE.BoxGeometry(84, 4, 0.3), trim, 0, FLOOR + 2, -HALF + 0.2);             // wainscot
+  put(new THREE.BoxGeometry(84, 0.5, 0.5), trim, 0, 16.5, -HALF + 0.3);                 // rail
+
+  // Window with a bright view and mullions
+  put(new THREE.BoxGeometry(9.6, 9.6, 0.2), trim, 0, 6, -(HALF - 0.2));
+  const pane = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 7.6), new THREE.MeshBasicMaterial({ color: 0x6f8a9c }));
+  pane.position.set(0, 6, -(HALF - 0.35));
+  scene.add(pane);
+  put(new THREE.BoxGeometry(0.25, 7.6, 0.1), trim, 0, 6, -(HALF - 0.4));
+  put(new THREE.BoxGeometry(7.6, 0.25, 0.1), trim, 0, 6, -(HALF - 0.4));
+
+  // Two framed paintings
+  const painting = std(makeTexture(256, 192, drawPainting), 0.9);
+  for (const [x, y] of [[-9, 7], [9, 5]]) {
+    put(new THREE.BoxGeometry(5.6, 4.1, 0.2), trim, x, y, -(HALF - 0.2));
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 3.1), painting);
+    p.position.set(x, y, -(HALF - 0.35));
+    scene.add(p);
+  }
+
+  // Bookshelf on the left wall
+  const shelfZ = -8;
+  put(new THREE.BoxGeometry(1.4, 14, 8), trim, -(HALF - 0.7), 3.8, shelfZ);
+  const bookCols = ['#8b2b2b', '#2b4a7b', '#3e6b3a', '#c9a13b', '#5b3a6b', '#d6d0c0', '#2f2f2f'];
+  for (let row = 0; row < 4; row++) {
+    put(new THREE.BoxGeometry(1.4, 0.2, 8), trim, -(HALF - 0.7), FLOOR + row * 3.2, shelfZ);
+    for (let z = shelfZ - 3.6; z < shelfZ + 3.6;) {
+      const bw = 0.2 + rnd() * 0.15, bh = 2.0 + rnd() * 1.2;
+      if (rnd() < 0.9) {
+        put(new THREE.BoxGeometry(1.1, bh, bw),
+          new THREE.MeshStandardMaterial({ color: bookCols[Math.floor(rnd() * bookCols.length)], roughness: 0.7 }),
+          -(HALF - 0.75), FLOOR + 0.2 + row * 3.2 + bh / 2, z + bw / 2);
+      }
+      z += bw + 0.03;
+    }
+  }
+
+  // Potted plant and a brass floor lamp
+  put(new THREE.CylinderGeometry(0.9, 0.7, 1.6, 24),
+    new THREE.MeshStandardMaterial({ color: 0x9b4f2e, roughness: 0.9 }), -14, FLOOR + 0.8, 12);
+  const leaf = new THREE.MeshStandardMaterial({ color: 0x3f7a3a, roughness: 0.8 });
+  for (let i = 0; i < 16; i++) {
+    put(new THREE.SphereGeometry(0.6 + rnd() * 0.5, 14, 10), leaf,
+      -14 + (rnd() - 0.5) * 2.2, FLOOR + 2.6 + rnd() * 2.4, 12 + (rnd() - 0.5) * 2.2);
+  }
+  const brass = new THREE.MeshStandardMaterial({ color: 0xb8924a, metalness: 0.8, roughness: 0.3 });
+  put(new THREE.CylinderGeometry(0.7, 0.8, 0.2, 24), brass, 15, FLOOR + 0.1, 7);
+  put(new THREE.CylinderGeometry(0.07, 0.07, 9, 12), brass, 15, FLOOR + 4.5, 7);
+  put(new THREE.CylinderGeometry(1.1, 1.6, 1.8, 24, 1, true),
+    new THREE.MeshStandardMaterial({ color: 0xf2e1b8, emissive: 0xffc070, emissiveIntensity: 0.6, side: THREE.DoubleSide }),
+    15, FLOOR + 9.2, 7, false);
+  const lamp = new THREE.PointLight(0xffc27a, 0.5, 60, 1.5);
+  lamp.position.set(15, FLOOR + 8.5, 7);
+  scene.add(lamp);
+
+  // The table under the board: top, apron and four tapered legs
+  const tableWood = woodMat('#6b4424', 6, 2, 0.4);
+  put(new THREE.BoxGeometry(16, 0.3, 16), tableWood, 0, -0.25, 0);
+  put(new THREE.BoxGeometry(15.2, 0.6, 0.35), tableWood, 0, -0.7, 7.6);
+  put(new THREE.BoxGeometry(15.2, 0.6, 0.35), tableWood, 0, -0.7, -7.6);
+  put(new THREE.BoxGeometry(0.35, 0.6, 15.2), tableWood, 7.6, -0.7, 0);
+  put(new THREE.BoxGeometry(0.35, 0.6, 15.2), tableWood, -7.6, -0.7, 0);
+  for (const x of [-7.0, 7.0]) for (const z of [-7.0, 7.0]) {
+    put(new THREE.CylinderGeometry(0.3, 0.42, 11, 20), tableWood, x, -6.5, z);
+  }
+}
+
+function init3D() {
+  if (R3) return;
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = brightness;
+  const env = makeEnv(renderer);
+  $('scene').appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x241d18);
+  scene.fog = new THREE.Fog(0x241d18, 70, 170);
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 260);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.3));
+  const key = new THREE.DirectionalLight(0xffffff, 0.5);
+  key.position.set(3, 10, 6);
+  key.castShadow = true;
+  key.shadow.mapSize.set(4096, 4096);
+  Object.assign(key.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 140 });
+  key.shadow.bias = -0.0005;
+  key.shadow.camera.updateProjectionMatrix();   // without this the shadow area keeps its default size
+  scene.add(key);
+  buildRoom(scene, env);
+
+  const squares = [], boxGeo = new THREE.BoxGeometry(1, 0.2, 1);
+  for (let s = 0; s < 64; s++) {
+    const m = new THREE.Mesh(boxGeo, new THREE.MeshPhysicalMaterial({ roughness: 0.35, clearcoat: 0.3, envMap: env, envMapIntensity: 0.2 }));
+    m.userData.s = s;
+    m.receiveShadow = true;
+    scene.add(m);
+    squares[s] = m;
+  }
+  const pieces = new THREE.Group();
+  scene.add(pieces);
+  R3 = { renderer, scene, camera, squares, pieces, env, tpl: {}, mats: {}, darkMat: new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.4 }) };
+
+  R3.people = buildPeople(scene, env);
+  const el = renderer.domElement;
+  el.addEventListener('contextmenu', e => e.preventDefault());
+  el.addEventListener('wheel', e => {
+    e.preventDefault();
+    zoom = Math.min(2.2, Math.max(0.9, zoom * (e.deltaY < 0 ? 1.1 : 0.9)));
+    render3D();
+  }, { passive: false });
+
+  const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.1);   // the table top
+  const ndcOf = e => {
+    const rect = el.getBoundingClientRect();
+    return new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1,
+                             -((e.clientY - rect.top) / rect.height) * 2 + 1);
+  };
+  const pointOnTable = e => {
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(ndcOf(e), R3.camera);
+    const p = new THREE.Vector3();
+    return ray.ray.intersectPlane(plane, p) ? p : null;
+  };
+  // Your hand follows the pointer over the table.
+  const moveHandTo = e => {
+    const side = handSide();
+    const p = side && pointOnTable(e);
+    if (!p) return;
+    const tx = THREE.MathUtils.clamp(p.x, -6.5, 6.5), tz = THREE.MathUtils.clamp(p.z, -6.5, 6.5);
+    leanFor(side, tx, tz);
+    const [hx, hz] = clampReach(side, tx, tz);
+    R3.people[side].handPos.set(hx, 1.8, hz);
+    if (tickHands()) startHandAnim();
+    applyPose();
+    R3.renderer.render(R3.scene, R3.camera);
+    sendHand();
+  };
+
+  let orbitDrag = null;
+  el.addEventListener('pointerdown', e => {
+    if (e.button === 2) { orbitDrag = { x: e.clientX, y: e.clientY }; return; }   // right button turns the camera
+    dragStart = { x: e.clientX, y: e.clientY, moved: false };
+    moveHandTo(e);
+  });
+  el.addEventListener('pointermove', e => {
+    if (orbitDrag && (e.buttons & 2) && pov === 'fp') {        // first person: right drag looks around
+      fpYaw -= (e.clientX - orbitDrag.x) * 0.006;
+      fpPitch = Math.min(0.4, Math.max(-1.2, fpPitch + (e.clientY - orbitDrag.y) * 0.006));
+      orbitDrag = { x: e.clientX, y: e.clientY };
+      render3D();
+      return;
+    }
+    if (orbitDrag && (e.buttons & 2) && pov === 'third') {
+      orbitTheta -= (e.clientX - orbitDrag.x) * 0.01;
+      orbitPhi = Math.min(1.3, Math.max(0.25, orbitPhi + (e.clientY - orbitDrag.y) * 0.008));
+      orbitDrag = { x: e.clientX, y: e.clientY };
+      render3D();
+      return;
+    }
+    if (dragStart && (e.buttons & 1) && Math.abs(e.clientX - dragStart.x) + Math.abs(e.clientY - dragStart.y) > 5) {
+      dragStart.moved = true;
+    }
+    moveHandTo(e);
+  });
+  el.addEventListener('pointerup', () => { orbitDrag = null; });
+
+  el.addEventListener('click', e => {
+    const wasDrag = dragStart && dragStart.moved;
+    dragStart = null;
+    if (wasDrag) return;
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(ndcOf(e), R3.camera);
+    const hits = ray.intersectObjects([...R3.squares, ...R3.pieces.children], true);
+    const hit = hits.find(h => h.object.userData.s !== undefined);
+    if (hit) onSquare(hit.object.userData.s);
+  });
+
+  // Arrow keys turn the camera too.
+  document.addEventListener('keydown', e => {
+    if (!view3D || $('menu').classList.contains('show')) return;
+    const k = e.key;
+    if (pov === 'fp') {                                         // first person: arrows look around
+      if (k === 'ArrowLeft') fpYaw += 0.08;
+      else if (k === 'ArrowRight') fpYaw -= 0.08;
+      else if (k === 'ArrowUp') fpPitch = Math.min(0.4, fpPitch + 0.05);
+      else if (k === 'ArrowDown') fpPitch = Math.max(-1.2, fpPitch - 0.05);
+      else return;
+      e.preventDefault();
+      render3D();
+      return;
+    }
+    if (k === 'ArrowLeft') orbitTheta += 0.08;
+    else if (k === 'ArrowRight') orbitTheta -= 0.08;
+    else if (k === 'ArrowUp') orbitPhi = Math.min(1.3, orbitPhi + 0.05);
+    else if (k === 'ArrowDown') orbitPhi = Math.max(0.25, orbitPhi - 0.05);
+    else if (k === '+' || k === '=') zoom = Math.min(2.2, zoom * 1.1);
+    else if (k === '-') zoom = Math.max(0.9, zoom * 0.9);
+    else return;
+    e.preventDefault();
+    render3D();
+  });
+}
+
+/* ===================== HANDS AND PEOPLE AT THE TABLE =====================
+   Two seated people, upright and facing the table, each with a jointed arm and a detailed hand.
+   The hand moves smoothly toward the pointer, lifts when it holds a piece, and the fingers curl around it. */
+let lastHandSend = 0, handAnimating = false;
+const UP = new THREE.Vector3(0, 1, 0);
+
+/* Whose hand this screen controls right now. */
+function handSide() {
+  if (mode === 'online') return myColor;
+  if (mode === 'ai') return 'w';
+  return S.turn;
+}
+
+function sendHand() {
+  if (mode !== 'online' || !dc || dc.readyState !== 'open' || !myColor) return;
+  const now = performance.now();
+  if (now - lastHandSend < 50) return;          // limit how often we send
+  lastHandSend = now;
+  const hp = R3.people[myColor].handPos;
+  send({ type: 'hand', x: +hp.x.toFixed(2), z: +hp.z.toFixed(2) });
+}
+
+/* The other player's hand, received over the data channel. */
+function remoteHand(msg) {
+  if (!R3 || !myColor) return;
+  const p = R3.people[myColor === 'w' ? 'b' : 'w'];
+  p.handPos.set(msg.x, 1.8, msg.z);
+  p.seen = true;
+  if (tickHands()) startHandAnim();
+  applyPose();
+  R3.renderer.render(R3.scene, R3.camera);
+}
+
+/* The computer's hand moves to the piece it picks up, then to the square it lands on. */
+function botHandMove(m) {
+  if (!R3) return;
+  const p = R3.people.b;
+  const target = sq => {
+    const x = colOf(sq) - 3.5, z = rowOf(sq) - 3.5;
+    leanFor('b', x, z);
+    const [cx, cz] = clampReach('b', x, z);
+    return new THREE.Vector3(cx, 1.8, cz);
+  };
+  p.handPos.copy(target(m.from));
+  if (tickHands()) startHandAnim();
+  setTimeout(() => {
+    p.handPos.copy(target(m.to));
+    if (tickHands()) startHandAnim();
+    setTimeout(() => {                       // finished the turn: the hand goes back to its side
+      p.handPos.set(REST_X, 1.8, p.f * REST_Z);
+      if (tickHands()) startHandAnim();
+    }, 700);
+  }, 450);
+}
+
+/* In first-person view the hands and arms are see-through, so the table and pieces stay visible. */
+function setHandFade(on) {
+  if (!R3) return;
+  const opacity = on ? 0.45 : 1;
+  for (const side of ['w', 'b']) {
+    const p = R3.people[side];
+    for (const m of [...p.hand.userData.mats, p.armMat]) {
+      if (m.opacity !== opacity) {
+        m.transparent = on;
+        m.opacity = opacity;
+        m.needsUpdate = true;
+      }
+    }
+  }
+}
+
+function updateVisibility() {
+  for (const side of ['w', 'b']) {
+    const p = R3.people[side];
+    let vis = false;
+    if (mode === 'local' || mode === 'ai') vis = true;
+    else if (mode === 'online') vis = side === myColor || p.seen;
+    p.hand.visible = vis;
+    p.upper.visible = vis;
+    p.fore.visible = vis;
+    p.elbow.visible = vis;
+    if (side === 'b' && p.robot) {                       // the computer is a robot in computer games
+      p.person.visible = mode !== 'ai';
+      p.robot.visible = mode === 'ai';
+      if (mode === 'ai') { p.upper.visible = false; p.fore.visible = false; p.elbow.visible = false; }
+    }
+  }
+}
+
+/* Moves each hand toward its target a little each frame, so motion looks natural, not instant. */
+function tickHands() {
+  let moving = false;
+  for (const side of ['w', 'b']) {
+    const p = R3.people[side];
+    const held = R3.heldSide === side && !!R3.held;
+    const goal = new THREE.Vector3(p.handPos.x, held ? 2.5 : 1.8, p.handPos.z);
+    p.cur.lerp(goal, 0.12);
+    const curlGoal = held ? 1 : 0;
+    p.curl += (curlGoal - p.curl) * 0.12;
+    if (p.cur.distanceTo(goal) > 0.004 || Math.abs(curlGoal - p.curl) > 0.01) moving = true;
+  }
+  return moving;
+}
+
+/* Keeps animating until the hands settle, then stops. */
+function startHandAnim() {
+  if (handAnimating) return;
+  handAnimating = true;
+  const step = () => {
+    const moving = tickHands();
+    applyPose();
+    R3.renderer.render(R3.scene, R3.camera);
+    if (moving) requestAnimationFrame(step);
+    else handAnimating = false;
+  };
+  requestAnimationFrame(step);
+}
+
+/* Elbow position: the arm bends downward, and stretches only when the hand is far away. */
+function armElbow(sh, h) {
+  const d = new THREE.Vector3().subVectors(h, sh);
+  const dist = d.length();
+  const mid = new THREE.Vector3().addVectors(sh, h).multiplyScalar(0.5);
+  if (dist < 0.01) return mid;
+  const half = dist / 2;
+  const reach = Math.max(5.6, half);            // each half of the arm is 35 cm (5.6 units)
+  const off = Math.sqrt(Math.max(0, reach * reach - half * half));
+  const dirN = d.clone().normalize();
+  const down = new THREE.Vector3(0, -1, 0);
+  const dn = down.clone().sub(dirN.clone().multiplyScalar(down.dot(dirN))).normalize();
+  return mid.add(dn.multiplyScalar(off));
+}
+
+const REACH = 11.2;                               // 70 cm from the shoulder to the hand
+
+/* Keeps a hand target within the 70 cm reach of that person's shoulder. */
+function clampReach(side, x, z) {
+  const sh = R3.people[side].shoulder;
+  const dx = x - sh.x, dz = z - sh.z, d = Math.hypot(dx, dz);
+  const k = d > REACH ? REACH / d : 1;
+  return [sh.x + dx * k, sh.z + dz * k];
+}
+
+/* Stretches a cylinder so it runs exactly from point a to point b. */
+function placeSegment(mesh, a, b) {
+  const dir = new THREE.Vector3().subVectors(b, a);
+  const len = dir.length();
+  mesh.position.copy(a).add(b).multiplyScalar(0.5);
+  mesh.quaternion.setFromUnitVectors(UP, dir.normalize());
+  mesh.scale.set(1, len, 1);
+}
+
+/* Puts every arm, hand, and the held piece in its current place. */
+function applyPose() {
+  for (const side of ['w', 'b']) {
+    const p = R3.people[side];
+    p.cur.y = Math.max(p.cur.y, TABLE_TOP + 0.6);            // the hand cannot go into the table
+    const elbow = armElbow(p.shoulder, p.cur);
+    elbow.y = Math.max(elbow.y, TABLE_TOP + 0.8);            // nor can the elbow
+    p.elbow.position.copy(elbow);
+    placeSegment(p.upper, p.shoulder, elbow);
+    placeSegment(p.fore, elbow, p.cur);
+    p.hand.position.copy(p.cur);
+    p.hand.lookAt(elbow);
+    const bend = [0.5, 0.8, 0.6];
+    for (const f of p.hand.userData.fingers) {
+      f.joints.forEach((j, i) => { j.rotation.x = -p.curl * bend[Math.min(i, 2)]; });
+    }
+  }
+  if (R3.held && R3.heldSide) {
+    const c = R3.people[R3.heldSide].cur;
+    R3.held.position.set(c.x, c.y - 1.45, c.z);
+  }
+}
+
+/* A detailed hand: palm, wrist, cuff, four jointed fingers with nails, and a thumb. */
+function buildHand(skin, cuffMat, nailMat) {
+  skin = skin.clone();                                   // own materials, so the hand can fade alone
+  cuffMat = cuffMat.clone();
+  nailMat = nailMat.clone();
+  const hand = new THREE.Group();
+  const sph = new THREE.SphereGeometry(1, 24, 16);
+  const shadowed = m => { m.castShadow = true; m.receiveShadow = true; return m; };
+
+  const palm = shadowed(new THREE.Mesh(sph, skin));                             // palm
+  palm.scale.set(0.5, 0.16, 0.62);
+  hand.add(palm);
+  const wrist = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.5, 20), skin));
+  wrist.rotation.x = Math.PI / 2;
+  wrist.position.set(0, 0, 0.7);
+  hand.add(wrist);
+  const cuff = shadowed(new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.06, 12, 28), cuffMat));
+  cuff.position.set(0, 0, 0.98);
+  hand.add(cuff);
+
+  // Each finger is three jointed bones; the joints bend when the hand grips.
+  const makeFinger = (x, z0, lens, r, rotY = 0) => {
+    const base = new THREE.Group();
+    base.position.set(x, 0, z0);
+    base.rotation.y = rotY;
+    hand.add(base);
+    let parent = base;
+    const joints = [];
+    lens.forEach((L, i) => {
+      const joint = new THREE.Group();
+      joint.position.set(0, 0, i === 0 ? 0 : -lens[i - 1]);
+      parent.add(joint);
+      const bone = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.9, L, 12), skin));
+      bone.rotation.x = Math.PI / 2;
+      bone.position.set(0, 0, -L / 2);
+      joint.add(bone);
+      const knuckle = shadowed(new THREE.Mesh(sph, skin));
+      knuckle.scale.set(r * 1.05, r * 1.05, r * 1.05);
+      joint.add(knuckle);
+      joints.push(joint);
+      parent = joint;
+    });
+    const nail = new THREE.Mesh(new THREE.BoxGeometry(r * 1.3, r * 0.3, r * 1.0), nailMat);
+    nail.position.set(0, r * 0.7, -lens[lens.length - 1] + 0.02);
+    parent.add(nail);
+    return { joints };
+  };
+  const fingers = [
+    makeFinger(-0.36, -0.5, [0.36, 0.27, 0.22], 0.1),
+    makeFinger(-0.12, -0.5, [0.44, 0.33, 0.26], 0.11),
+    makeFinger(0.12, -0.5, [0.46, 0.35, 0.27], 0.12),
+    makeFinger(0.34, -0.5, [0.42, 0.32, 0.25], 0.11)
+  ];
+  fingers.push(makeFinger(0.42, 0.05, [0.36, 0.28], 0.12, -0.6));      // thumb
+  hand.userData.fingers = fingers;
+  hand.scale.setScalar(1.3);                                             // about 18 cm from wrist to fingertip
+  hand.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  hand.userData.mats = [skin, cuffMat, nailMat];
+  return hand;
+}
+
+/* The robot's hand: a metal gripper with two jointed fingers. It is not attached to a body or arm. */
+function buildGripper() {
+  const g = new THREE.Group();
+  const metal = new THREE.MeshStandardMaterial({ color: 0xa9b3be, metalness: 0.8, roughness: 0.3 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x2b2f36, metalness: 0.6, roughness: 0.4 });
+  g.add(Object.assign(new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.3, 1.0), metal), { castShadow: true }));
+  const wrist = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.5), dark);
+  wrist.position.set(0, 0, 0.7);
+  g.add(wrist);
+  const fingers = [];
+  for (const x of [-0.3, 0.3]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(x, 0, -0.5);
+    const finger = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.9), dark);
+    finger.position.set(0, 0, -0.45);
+    pivot.add(finger);
+    g.add(pivot);
+    fingers.push({ joints: [pivot] });
+  }
+  g.userData.fingers = fingers;
+  g.userData.mats = [metal, dark];
+  g.scale.setScalar(1.2);
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  return g;
+}
+
+/* Two seated people, one at the front and one at the back of the table.
+   Scene units: 1 unit = 6.25 cm. People are drawn at 85% of their real size.
+   Each person has a jacket and shirt, a face with eyes, brows, nose and mouth, shaped hair, and shoes. */
+const PEOPLE_SCALE = 0.85, FLOOR_Y = -12, SHOULDER_BASE = 9.5, MAX_LEAN = 3;
+const REST_X = 1.5, REST_Z = 7;             // where a hand rests when its owner is not moving
+const TABLE_TOP = -0.1;                     // hands and arms stay above this height
+
+function buildPeople(scene, env) {
+  const F = FLOOR_Y, S = PEOPLE_SCALE, SEAT = F + 7.2, SHOULDER_Y = 5.0;
+  // Low-poly palette and proportions taken from the reference figure (1 px of the reference = 0.08 units)
+  const flat = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, flatShading: true });
+  const skin = flat(0xe5bfa3), hair = flat(0xb9a277);
+  const pants = flat(0x3f4044), shoes = flat(0x635345);
+  const shirtColor = { w: 0x9aa7cf, b: 0xb88a7a };
+  const chair = new THREE.MeshStandardMaterial({ color: 0x5a3a22, roughness: 0.55, envMap: env, envMapIntensity: 0.3 });
+  const cushion = flat(0x8a6a4a);
+  const nails = flat(0xe5bfa3);
+  const sph = new THREE.SphereGeometry(1, 28, 20);
+  const out = {};
+
+  for (const [side, f] of [['w', 1], ['b', -1]]) {       // f = the direction the person faces, toward the board
+    const shirt = flat(shirtColor[side]);
+    const g = new THREE.Group();
+    g.scale.setScalar(S);
+    g.position.set(0, F * (1 - S), 0);
+    g.rotation.y = Math.PI / 2;                         // seats at the front and back of the board
+    scene.add(g);
+    const ub = new THREE.Group();                       // upper body: this part leans toward the board
+    g.add(ub);
+    let target = g;
+    const P = (geo, m, x, y, z) => {
+      const mesh = new THREE.Mesh(geo, m);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      target.add(mesh);
+      return mesh;
+    };
+
+    // Chair: seat cushion, seat, backrest and four legs
+    const hipX = -f * 11.4;
+    const x0 = hipX + f * 0.25;
+    P(new THREE.BoxGeometry(7.2, 0.8, 7.2), chair, x0, SEAT - 0.4, 0);
+    P(new THREE.BoxGeometry(6.6, 0.5, 6.6), cushion, x0, SEAT + 0.25, 0);
+    P(new THREE.BoxGeometry(0.8, 9.0, 7.2), chair, x0 - f * 3.6, SEAT + 4.5, 0);
+    P(new THREE.BoxGeometry(0.5, 6.0, 6.6), cushion, x0 - f * 3.1, SEAT + 4.0, 0);
+    for (const dx of [-3, 3]) for (const dz of [-3, 3])
+      P(new THREE.CylinderGeometry(0.5, 0.5, 7.2, 10), chair, x0 + dx, (F + SEAT - 0.8) / 2, dz);
+
+    // Legs as low-poly blocks: pelvis, thighs along the seat, knees under the table, shins, shoes
+    P(new THREE.BoxGeometry(3.2, 2.6, 6.2), pants, hipX, SEAT + 1.3, 0);
+    for (const z of [-1.6, 1.6]) {
+      const kneeX = hipX + f * 7.0;
+      P(new THREE.BoxGeometry(7.0, 2.4, 2.4), pants, hipX + f * 3.5, SEAT + 1.2, z);
+      const shinTop = SEAT, shinBottom = F + 1.6;
+      P(new THREE.BoxGeometry(2.4, shinTop - shinBottom, 2.4), pants, kneeX, (shinTop + shinBottom) / 2, z);
+      P(new THREE.BoxGeometry(3.8, 1.6, 2.7), shoes, kneeX + f * 0.9, F + 0.8, z);
+    }
+
+    // Upper body (in the leaning group): shirt torso, neck, head, hair and the camera face panel
+    target = ub;
+    const tx = hipX + f * 0.4;
+    P(new THREE.BoxGeometry(3.4, 7.8, 6.1), shirt, tx, SEAT + 6.5, 0);
+    P(new THREE.BoxGeometry(1.8, 0.8, 1.8), skin, tx + f * 0.2, 6.0, 0);      // neck
+    const hX = tx + f * 0.2, hY = 8.35;
+    P(new THREE.BoxGeometry(3.7, 4.3, 3.8), skin, hX, hY, 0);                 // head
+    P(new THREE.BoxGeometry(3.8, 0.9, 3.9), hair, hX - f * 0.2, hY + 2.1, 0); // hair on top
+
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.9), new THREE.MeshBasicMaterial({ color: 0x2a2a2a }));
+    face.position.set(hX + f * 1.9, hY, 0);
+    face.rotation.y = f * Math.PI / 2;
+    face.visible = false;
+    ub.add(face);
+    const headW = new THREE.Vector3(0, hY * S + F * (1 - S), -hX * S);       // head in world space
+
+    // Robot body for the computer's side: metal torso, head with glowing eyes, antenna, own chair
+    const robot = new THREE.Group();
+    robot.scale.setScalar(S);
+    robot.position.set(0, F * (1 - S), 0);
+    robot.rotation.y = Math.PI / 2;
+    robot.visible = false;
+    scene.add(robot);
+    if (side === 'b') {
+      const metal = new THREE.MeshStandardMaterial({ color: 0xa9b3be, metalness: 0.8, roughness: 0.3 });
+      const darkMetal = new THREE.MeshStandardMaterial({ color: 0x2b2f36, metalness: 0.6, roughness: 0.4 });
+      const glow = new THREE.MeshBasicMaterial({ color: 0x35d0ff });
+      const RP = (geo, m, x, y, z) => {
+        const mesh = new THREE.Mesh(geo, m);
+        mesh.position.set(x, y, z);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        robot.add(mesh);
+        return mesh;
+      };
+      RP(new THREE.BoxGeometry(7.2, 0.8, 7.2), chair, x0, SEAT - 0.4, 0);
+      RP(new THREE.BoxGeometry(0.8, 9.0, 7.2), chair, x0 - f * 3.6, SEAT + 4.5, 0);
+      RP(new THREE.BoxGeometry(3.2, 2.6, 6.2), darkMetal, hipX, SEAT + 1.3, 0);
+      for (const z of [-1.6, 1.6]) {
+        const kneeX = hipX + f * 7.0;
+        RP(new THREE.BoxGeometry(7.0, 2.4, 2.4), darkMetal, hipX + f * 3.5, SEAT + 1.2, z);
+        RP(new THREE.BoxGeometry(2.4, SEAT + 1.6 - (F + 0.6), 2.4), darkMetal, kneeX, (SEAT + 1.6 + F + 0.6) / 2, z);
+        RP(new THREE.BoxGeometry(3.8, 1.6, 2.7), metal, kneeX + f * 0.9, F + 0.8, z);
+      }
+      RP(new THREE.BoxGeometry(3.4, 7.8, 6.1), metal, tx, SEAT + 6.5, 0);            // torso
+      RP(new THREE.BoxGeometry(0.2, 1.6, 1.6), glow, tx + f * 1.72, SEAT + 6.6, 0);  // chest light
+      RP(new THREE.CylinderGeometry(0.8, 0.8, 1.0, 16), darkMetal, tx + f * 0.2, 6.0, 0);   // neck
+      RP(new THREE.BoxGeometry(3.7, 4.3, 3.8), metal, hX, hY, 0);                    // head
+      RP(new THREE.BoxGeometry(0.2, 1.0, 3.2), darkMetal, hX + f * 1.86, hY + 0.2, 0);      // visor
+      for (const z of [-0.8, 0.8]) RP(new THREE.BoxGeometry(0.1, 0.4, 0.5), glow, hX + f * 1.92, hY + 0.3, z);   // eyes
+      RP(new THREE.CylinderGeometry(0.08, 0.08, 1.4, 8), darkMetal, hX - f * 0.4, hY + 2.85, 0);   // antenna
+      RP(new THREE.SphereGeometry(0.22, 12, 10), glow, hX - f * 0.4, hY + 3.6, 0);
+    }
+
+    // Arm: a 70 cm reach from the shoulder (35 cm upper arm + 35 cm forearm)
+    const shoulder = new THREE.Vector3(2.6 * S, SHOULDER_Y * S + F * (1 - S), f * SHOULDER_BASE * S);
+    P(new THREE.BoxGeometry(1.8, 1.8, 1.8), shirt, -f * SHOULDER_BASE + f * 0.3, SHOULDER_Y, 2.6);   // shoulder
+    scene.add(g);
+    const armMat = shirt.clone();
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.52, 1, 16), armMat);
+    const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.45, 1, 16), armMat);
+    const elbow = new THREE.Mesh(sph, armMat);
+    elbow.scale.set(0.7, 0.7, 0.7);
+    for (const m of [upper, fore, elbow]) { m.castShadow = true; scene.add(m); }
+    const hand = side === 'b' ? buildGripper() : buildHand(skin, armMat, nails);
+    scene.add(hand);
+
+    const hp = new THREE.Vector3(REST_X, 1.8, f * REST_Z);
+    out[side] = { f, ub, face, person: g, robot, head: headW, hand, armMat, upper, fore, elbow, shoulder, lean: 0,
+                  handPos: hp.clone(), cur: hp.clone(), curl: 0, seen: false };
+  }
+  return out;
+}
+
+/* Leans the upper body toward the board when a hand target is beyond reach from the seated shoulder. */
+function leanFor(side, x, z) {
+  const p = R3.people[side];
+  const bx = 2.6 * PEOPLE_SCALE, bz = p.f * SHOULDER_BASE * PEOPLE_SCALE;
+  const d = Math.hypot(x - bx, z - bz);
+  p.lean = Math.min(MAX_LEAN, Math.max(0, d - REACH));
+  p.shoulder.z = bz - p.f * p.lean;
+  p.shoulder.x = bx;
+  p.ub.position.x = p.f * p.lean / PEOPLE_SCALE;
+}
+
+function render3D() {
+  if (!R3) return;
+  const { renderer, camera, squares, pieces } = R3;
+  const host = $('scene');
+  const w = host.clientWidth || 480, h = host.clientHeight || w;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+
+  if (pov === 'fp') {
+    // First person: the camera sits at the seated player's eyes and looks at the board
+    const side = handSide() || 'w';
+    const hp = R3.people[side].head;
+    camera.fov = 62;
+    camera.updateProjectionMatrix();
+    camera.position.set(hp.x, hp.y, hp.z - Math.sign(hp.z) * 2.2);
+    // Look direction: starts toward the board, then turns with fpYaw (left/right) and fpPitch (up/down)
+    const fwdZ = -Math.sign(hp.z), cp = Math.cos(fpPitch);
+    camera.lookAt(hp.x + Math.sin(fpYaw) * cp * 10, hp.y + Math.sin(fpPitch) * 10, hp.z + fwdZ * Math.cos(fpYaw) * cp * 10);
+  } else {
+    // Third person: the camera orbits the board. Black's side is seen when the board is flipped.
+    const th = (flipped ? Math.PI : 0) + orbitTheta, dist = 38 / zoom;
+    camera.fov = 40;
+    camera.updateProjectionMatrix();
+    camera.position.set(dist * Math.sin(th) * Math.cos(orbitPhi),
+                        dist * Math.sin(orbitPhi),
+                        dist * Math.cos(th) * Math.cos(orbitPhi));
+    camera.lookAt(0, 0, 0);                 // centre the board in the view
+  }
+
+  // Squares: colours show the selection, the last move, legal targets, and check.
+  const sh = SHAPES[style3], info = status(S);
+  const kingSq = info.check ? findKing(S.board, S.turn) : -1;
+  for (let s = 0; s < 64; s++) {
+    const r = rowOf(s), c = colOf(s);
+    let col = (r + c) % 2 === 0 ? sh.light : sh.dark;
+    if (S.last && (s === S.last.from || s === S.last.to)) col = 0xd7c24a;
+    if (hint && (s === hint.from || s === hint.to)) col = 0x4fc3f7;
+    if (legalFromSel.some(m => m.to === s)) col = 0x3aa35a;
+    if (s === sel) col = 0xf7ec5a;
+    if (s === kingSq) col = 0xe0443e;
+    squares[s].position.set(c - 3.5, 0, r - 3.5);
+    squares[s].material.color.setHex(col);
+  }
+
+  // Pieces are rebuilt from the current position (the geometry and materials are cached).
+  pieces.clear();
+  R3.held = null;
+  for (let s = 0; s < 64; s++) {
+    const p = S.board[s];
+    if (!p || s === sel) continue;               // the selected piece is shown in the hand instead
+    const g = pieceTemplate(p.t, p.c, style3).clone();
+    const spot = pieceSpot(s);
+    g.position.set(spot.x, spot.y, spot.z);
+    g.traverse(o => { o.userData.s = s; });
+    pieces.add(g);
+  }
+  if (sel !== null && S.board[sel] && handSide()) {
+    const p = S.board[sel];
+    const held = pieceTemplate(p.t, p.c, style3).clone();
+    held.traverse(o => { o.userData.held = true; });
+    pieces.add(held);
+    R3.held = held;
+    R3.heldSide = handSide();
+  }
+  updateVisibility();
+  if (tickHands()) startHandAnim();
+  applyPose();
+  setHandFade(true);
+  refreshFaces();
+  renderer.render(R3.scene, camera);
+  if (pieceAnim) startPieceAnim();
+}
+
+/* ===================== PROFILE: RANKS AND COINS (saved in this browser) ===================== */
+const RANKS = [
+  { name: 'Pawn', min: 0 }, { name: 'Knight', min: 30 }, { name: 'Bishop', min: 80 },
+  { name: 'Rook', min: 150 }, { name: 'Queen', min: 250 }, { name: 'King', min: 400 }, { name: 'Grandmaster', min: 600 }
+];
+let profile = { coins: 0, points: 0, wins: 0, losses: 0, draws: 0, elo: 0 };
+try { profile = { ...profile, ...JSON.parse(localStorage.getItem('chess3d.profile') || '{}') }; } catch (e) { /* storage blocked: start fresh */ }
+if (!localStorage.getItem('chess3d.eloFromZero')) {        // one-time reset so Elo starts from 0
+  profile.elo = 0;
+  try { localStorage.setItem('chess3d.eloFromZero', '1'); } catch (e) { /* ignore */ }
+}
+function saveProfile() { try { localStorage.setItem('chess3d.profile', JSON.stringify(profile)); } catch (e) { /* ignore */ } }
+function rankOf(points) {
+  let r = RANKS[0];
+  for (const x of RANKS) if (points >= x.min) r = x;
+  return r;
+}
+function coinText() { return `Elo: ${profile.elo}  ·  Coins: ${profile.coins}  ·  Rank: ${rankOf(profile.points).name}`; }
+
+/* Rewards are given once per finished game against a bot or an online opponent. */
+let gameNo = 0, settledGame = -1;
+function checkGameEnd() {
+  if (mode === 'local' || mode === 'self' || settledGame === gameNo) return;
+  const st = status(S);
+  if (!st.over) return;
+  settledGame = gameNo;
+  const me = mode === 'ai' ? 'w' : myColor;
+  const winner = st.text.startsWith('Checkmate') ? (S.turn === 'w' ? 'b' : 'w') : null;
+  const score = winner ? (winner === me ? 1 : 0) : 0.5;            // win, loss, or draw
+  if (score === 1) {
+    profile.wins++; profile.coins += 30;
+    profile.points += 10 + (mode === 'ai' ? level * 2 : 0);
+  } else if (score === 0.5) {
+    profile.draws++; profile.coins += 10; profile.points += 3;
+  } else {
+    profile.losses++; profile.coins += 5;
+  }
+  // Elo: the opponent is a bot with its own rating, or an online player (assumed 400)
+  const oppElo = mode === 'ai' ? BOTS[level].elo : 400;
+  const before = profile.elo;
+  const expected = 1 / (1 + Math.pow(10, (oppElo - before) / 400));
+  profile.elo = Math.max(0, Math.round(before + 24 * (score - expected)));
+  const delta = profile.elo - before;
+  saveProfile();
+  $('coinLine').textContent = coinText();
+  coach(`Elo ${before} → ${profile.elo} (${delta >= 0 ? '+' : ''}${delta})`);
+}
+
+function renderProfile() {
+  const r = rankOf(profile.points);
+  const next = RANKS[RANKS.indexOf(r) + 1];
+  const pct = next ? Math.round(((profile.points - r.min) / (next.min - r.min)) * 100) : 100;
+  $('profileBox').innerHTML =
+    `<p class="help"><b>Rank:</b> ${r.name}</p>` +
+    `<p class="help"><b>Points:</b> ${profile.points}${next ? ` (next rank ${next.name} at ${next.min})` : ' (top rank)'}</p>` +
+    `<div class="bar"><span style="width:${pct}%"></span></div>` +
+    `<p class="help"><b>Elo rating:</b> ${profile.elo}</p>` +
+    `<p class="help"><b>Coins:</b> ${profile.coins}</p>` +
+    `<p class="help"><b>Record:</b> ${profile.wins} wins, ${profile.draws} draws, ${profile.losses} losses</p>`;
+}
+
+/* ===================== MAIN MENU ===================== */
+function showPage(id) {
+  for (const p of ['mainMenu', 'aiPage', 'settingsPage', 'profilePage', 'tacticsPage', 'helpPage']) $(p).hidden = p !== id;
+  if (id === 'profilePage') { renderProfile(); fillProfileForm(); }
+}
+function openMenu() { showPage('mainMenu'); $('menu').classList.add('show'); }
+function closeMenu() { $('menu').classList.remove('show'); }
+
+/* Starts a game with the chosen mode, using the existing controls so all the logic stays in one place. */
+function startGame(m, lvl) {
+  $('mode').value = m;
+  $('mode').dispatchEvent(new Event('change'));
+  if (lvl !== undefined) { level = +lvl; $('level').value = level; }
+  $('view3d').checked = $('mBoard').value === '3d';
+  $('view3d').dispatchEvent(new Event('change'));
+  $('style3d').value = $('mStyle').value;
+  $('style3d').dispatchEvent(new Event('change'));
+  $('btnResume').hidden = false;
+  closeMenu();
+}
+
+$('level').innerHTML = BOTS.map((b, i) => `<option value="${i}">${b.name}</option>`).join('');
+$('selfW').innerHTML = $('selfB').innerHTML = BOTS.map((b, i) => `<option value="${i}">${b.name}</option>`).join('');
+$('selfW').value = 2;
+$('selfB').value = 4;
+$('btnSelfPause').onclick = () => {
+  selfPaused = !selfPaused;
+  $('btnSelfPause').textContent = selfPaused ? 'Play' : 'Pause';
+  if (!selfPaused) scheduleAI();
+};
+$('botList').innerHTML = BOTS.map((b, i) =>
+  `<button class="bot" data-start="ai" data-level="${i}"><span class="av" style="background:${b.color}">${b.name[0]}</span><span><b>${b.name}</b><small>${b.desc}</small></span></button>`).join('');
+$('floaters').innerHTML = Array.from({ length: 14 }, (_, i) =>
+  `<span style="left:${(i * 37) % 100}%;animation-delay:${-(i * 1.7) % 12}s;font-size:${28 + (i * 13) % 40}px">${'♔♕♖♗♘♙♚♛♜♝♞♟'[i % 12]}</span>`).join('');
+document.querySelectorAll('[data-page]').forEach(b => { b.onclick = () => showPage(b.dataset.page); });
+document.querySelectorAll('[data-start]').forEach(b => { b.onclick = () => startGame(b.dataset.start, b.dataset.level); });
+$('btnResume').onclick = closeMenu;
+$('btnMenu').onclick = openMenu;
+$('btnFull').onclick = () => {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+  else document.exitFullscreen?.();
+};
+document.addEventListener('fullscreenchange', () => {
+  const on = !!document.fullscreenElement;
+  $('btnFull').textContent = on ? 'Exit full screen' : 'Full screen';
+  document.body.classList.toggle('fs', on);
+  render();                                   // redraw the board or 3D scene at the new size
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if ($('menu').classList.contains('show')) closeMenu(); else openMenu();
+});
+
+/* ===================== HELP, LEARN MODE, HINTS, TUTORIAL, ANIMATION ===================== */
+const PIECE_NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
+let hint = null, learnMode = false, pendingAnim = null, pieceAnim = null, pieceAnimating = false;
+
+function coach(text) { $('coach').textContent = text; }
+
+/* Plain-language explanation of move m, played from state st. */
+function explain(m, st) {
+  const p = st.board[m.from], who = p.c === 'w' ? 'White' : 'Black';
+  if (m.castle) return `${who} castles ${m.to > m.from ? 'on the king side' : 'on the queen side'}: the king moves two squares and the rook jumps over it.`;
+  let text = `${who}'s ${PIECE_NAME[p.t]} goes from ${algebraic(m.from)} to ${algebraic(m.to)}.`;
+  if (st.board[m.to] || m.ep) text += ' It captures a piece.';
+  if (m.promo) text += ` The pawn becomes a ${PIECE_NAME[m.promo]}.`;
+  return text;
+}
+
+/* Move rating, compared with the best move the computer finds:
+   !! brilliant, ! good, ?! dubious, ? mistake, ?? blunder. Returns '' when there is nothing to say. */
+function annotate(st, m) {
+  const sign = st.turn === 'w' ? 1 : -1;
+  const scores = legalMoves(st)
+    .map(x => ({ x, v: sign * search(applyMove(st, x), 1, -Infinity, Infinity) }))
+    .sort((p, q) => q.v - p.v);
+  if (scores.length < 2) return { sym: '', loss: 0 };
+  const best = scores[0].v;
+  const mine = scores.find(e => e.x.from === m.from && e.x.to === m.to && e.x.promo === m.promo).v;
+  const loss = Math.max(0, best - mine);
+  let sym;
+  if (loss <= 0) sym = (best - scores[1].v >= 150) ? '!!' : '★';   // brilliant or best
+  else if (loss <= 12) sym = '!';                                    // great
+  else if (loss <= 35) sym = '✓';                                    // good
+  else if (loss <= 90) sym = '?';                                    // inaccuracy
+  else if (loss <= 160) sym = '✗';                                   // mistake
+  else sym = '??';                                                   // blunder
+  return { sym, loss };
+}
+
+/* Hint: the strongest move the Grandmaster bot finds, with the piece and squares to use. */
+function showHint() {
+  if (!S || status(S).over) return;
+  const m = aiPick(S, BOTS.length - 1);
+  hint = { from: m.from, to: m.to };
+  coach(`Hint: move the ${PIECE_NAME[S.board[m.from].t]} from ${algebraic(m.from)} to ${algebraic(m.to)}.`);
+  render();
+}
+
+const TUT = [
+  ['Welcome', 'This is chess. Two players take turns, and White starts. Your goal is to checkmate the other king.'],
+  ['Select a piece', 'Tap one of your pieces. The squares it can move to light up.'],
+  ['Move', 'Tap a lit square to move there. On a phone or with a mouse you can also drag the piece.'],
+  ['Capture', 'A piece that moves onto an enemy piece captures it. Captured pieces appear beside the board.'],
+  ['Check', 'When a king is attacked the game says Check. You must move the king or block the attack.'],
+  ['Special moves', 'Castling moves the king two squares toward a rook. A pawn that reaches the far side becomes a queen, rook, bishop or knight.'],
+  ['Winning', 'Checkmate wins the game: the king is attacked and cannot escape. Stalemate is a draw.'],
+  ['Tools', 'Use Hint for a good move, Learn mode for explanations, and Esc for the menu.']
+];
+let tutStep = 0;
+
+function renderTut() {
+  $('tutTitle').textContent = TUT[tutStep][0];
+  $('tutText').textContent = TUT[tutStep][1];
+  $('tutCount').textContent = `${tutStep + 1} / ${TUT.length}`;
+  $('tutPrev').disabled = tutStep === 0;
+  $('tutNext').textContent = tutStep === TUT.length - 1 ? 'Done' : 'Next';
+}
+function openTutorial() { tutStep = 0; renderTut(); $('tutorial').classList.add('show'); }
+function closeTutorial() { $('tutorial').classList.remove('show'); }
+$('tutNext').onclick = () => { if (tutStep === TUT.length - 1) closeTutorial(); else { tutStep++; renderTut(); } };
+$('tutPrev').onclick = () => { if (tutStep > 0) { tutStep--; renderTut(); } };
+$('tutClose').onclick = closeTutorial;
+$('btnTut').onclick = openTutorial;
+$('btnTutMenu').onclick = () => { closeMenu(); openTutorial(); };
+$('btnHint').onclick = showHint;
+$('btnHelp').onclick = () => { openMenu(); showPage('helpPage'); };
+$('showVals').onchange = () => { document.body.classList.toggle('nov', !$('showVals').checked); };
+$('learn').onchange = () => {
+  learnMode = $('learn').checked;
+  coach(learnMode ? 'Learn mode is on. I will explain each move.' : '');
+};
+
+/* 3D: a piece slides from its old square to the new one, with a small hop. */
+function pieceSpot(s) {
+  const x = colOf(s) - 3.5, z = rowOf(s) - 3.5;
+  if (!pieceAnim || s !== pieceAnim.to) return { x, y: 0.1, z };
+  const t = Math.min(1, (performance.now() - pieceAnim.t0) / 320);
+  const k = 1 - Math.pow(1 - t, 3);
+  const fx = colOf(pieceAnim.from) - 3.5, fz = rowOf(pieceAnim.from) - 3.5;
+  return { x: fx + (x - fx) * k, y: 0.1 + Math.sin(Math.PI * k) * 1.2, z: fz + (z - fz) * k };
+}
+
+function startPieceAnim() {
+  if (!pieceAnim || pieceAnimating) return;
+  pieceAnimating = true;
+  const step = () => {
+    render3D();
+    if (pieceAnim && performance.now() - pieceAnim.t0 < 320) requestAnimationFrame(step);
+    else { pieceAnim = null; pieceAnimating = false; if (R3) render3D(); }
+  };
+  requestAnimationFrame(step);
+}
+
+/* ===================== PROFILE PICTURE, CHAT AND EMOTES ===================== */
+const EMOTES = ['👍', '😂', '😮', '🤔', '👏', '😎', '🔥', '💀', 'Finish him!'];
+const BOT_LINES = ['Nice move!', 'Hmm, interesting.', 'Good luck!', 'Let us see.', 'You will need more than that.'];
+let myName = profile.name || 'Player';
+let myAvatarUrl = profile.avatar || null;
+let pendingAvatar = null;
+let avatarTex = null, remoteName = 'Opponent', remoteAvatarTex = null;
+
+/* A square texture from a picture, for the face. */
+function imageTexture(url, cb) {
+  const img = new Image();
+  img.onload = () => {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 128;
+    const k = Math.min(img.width, img.height);
+    cv.getContext('2d').drawImage(img, (img.width - k) / 2, (img.height - k) / 2, k, k, 0, 0, 128, 128);
+    cb(new THREE.CanvasTexture(cv));
+  };
+  img.src = url;
+}
+
+/* A small square picture, saved with the profile. */
+function fileToAvatar(file, cb) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 96;
+      const k = Math.min(img.width, img.height);
+      cv.getContext('2d').drawImage(img, (img.width - k) / 2, (img.height - k) / 2, k, k, 0, 0, 96, 96);
+      cb(cv.toDataURL('image/jpeg', 0.75));
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function setMyAvatar(url) {
+  myAvatarUrl = url;
+  if (url) imageTexture(url, t => { avatarTex = t; refreshFaces(); });
+  else { avatarTex = null; refreshFaces(); }
+  $('myAvatar').src = url || '';
+  $('myAvatar').style.display = url ? 'inline-block' : 'none';
+}
+function updateMyName() { $('myNameLbl').textContent = myName; }
+function fillProfileForm() {
+  $('pName').value = profile.name || '';
+  $('pPreview').src = pendingAvatar || profile.avatar || '';
+}
+
+$('pFile').onchange = () => {
+  const f = $('pFile').files[0];
+  if (f) fileToAvatar(f, url => { pendingAvatar = url; $('pPreview').src = url; });
+};
+$('pSave').onclick = () => {
+  profile.name = $('pName').value.trim().slice(0, 16) || 'Player';
+  if (pendingAvatar) { profile.avatar = pendingAvatar; pendingAvatar = null; }
+  saveProfile();
+  myName = profile.name;
+  updateMyName();
+  setMyAvatar(profile.avatar || null);
+  $('pSave').textContent = 'Saved';
+  setTimeout(() => { $('pSave').textContent = 'Save profile'; }, 1200);
+};
+
+/* Chat: a line in the log for everyone, sent to the other player when online. */
+function chatLine(who, text) {
+  const d = document.createElement('div');
+  const b = document.createElement('b');
+  b.textContent = who + ': ';
+  d.appendChild(b);
+  d.appendChild(document.createTextNode(text));
+  $('chatLog').appendChild(d);
+  $('chatLog').scrollTop = $('chatLog').scrollHeight;
+}
+
+function sendChat(text) {
+  text = (text || '').trim().slice(0, 120);
+  if (!text) return;
+  $('chatIn').value = '';
+  chatLine(myName, text);
+  if (mode === 'online') send({ type: 'chat', text });
+  else if (mode === 'ai') botReply(text);
+}
+
+/* A short speech bubble above the player's side: white at the bottom, black at the top. */
+function showBubble(side, text) {
+  const d = document.createElement('div');
+  d.className = 'bubble' + (text === 'Finish him!' ? ' finish' : '');
+  d.textContent = text;
+  d.style.top = side === 'w' ? 'auto' : '12%';
+  d.style.bottom = side === 'w' ? '14%' : 'auto';
+  $('emoteLayer').appendChild(d);
+  setTimeout(() => d.remove(), 2300);
+}
+
+function sideForEmote() {
+  if (mode === 'online') return myColor || 'w';
+  if (mode === 'ai') return 'w';
+  return S ? S.turn : 'w';
+}
+
+function sendEmote(e) {
+  showBubble(sideForEmote(), e);
+  chatLine(myName, e);
+  if (mode === 'online') send({ type: 'emote', e });
+  else if (mode === 'ai') botReply(e);
+}
+
+/* The computer answers chat and emotes. "Finish him!" gets "Not yet!" */
+function botReply(text) {
+  setTimeout(() => {
+    const reply = /finish/i.test(text) ? 'Not yet!' : BOT_LINES[Math.floor(Math.random() * BOT_LINES.length)];
+    chatLine(BOTS[level].name, reply);
+    showBubble('b', reply);
+  }, 900);
+}
+
+$('emotes').innerHTML = EMOTES.map(e => `<button data-e="${e}">${e}</button>`).join('');
+$('emotes').onclick = ev => { const b = ev.target.closest('button'); if (b) sendEmote(b.dataset.e); };
+$('chatSend').onclick = () => sendChat($('chatIn').value);
+$('chatIn').onkeydown = ev => { if (ev.key === 'Enter') sendChat($('chatIn').value); };
+updateMyName();
+if (myAvatarUrl) setMyAvatar(myAvatarUrl);
+
+/* ===================== TACTICS AND TRICKS ===================== */
+/* FEN = a position (pieces, side to move, castling, en passant). Read by fromFen. */
+function fromFen(fen) {
+  const [pos, turn, cast, ep] = fen.split(' ');
+  const board = Array(64).fill(null);
+  let r = 0, c = 0;
+  for (const ch of pos) {
+    if (ch === '/') { r++; c = 0; continue; }
+    if (/\d/.test(ch)) { c += +ch; continue; }
+    board[r * 8 + c] = { t: ch.toLowerCase(), c: ch === ch.toUpperCase() ? 'w' : 'b' };
+    c++;
+  }
+  const st = { board, turn, castle: { wK: cast.includes('K') ? 1 : 0, wQ: cast.includes('Q') ? 1 : 0, bK: cast.includes('k') ? 1 : 0, bQ: cast.includes('q') ? 1 : 0 },
+               ep: ep === '-' ? null : (8 - +ep[1]) * 8 + FILES.indexOf(ep[0]),
+               half: 0, last: null, captured: [], sans: [], nags: [], losses: [], keys: [] };
+  st.keys.push(keyOf(st));
+  return st;
+}
+
+const FEN_FORK = 'r3k3/8/8/1N6/8/8/8/7K w - - 0 1';
+const FEN_TRIPLE = 'r3k3/8/r7/1N6/8/8/8/7K w - - 0 1';
+const FEN_PIN = '4k3/8/2n5/1B6/8/8/8/K7 w - - 0 1';
+const FEN_BACK = '6k1/5ppp/8/8/8/8/8/3R2K1 w - - 0 1';
+const FEN_SMOTHER = '6rk/6pp/8/6N1/8/8/8/6K1 w - - 0 1';
+
+const TACTICS = [
+  { name: 'Fork', text: 'One piece attacks two enemy pieces at once. A knight on c7 attacks the king on e8 and the rook on a8 together. Check first, and the rook falls.',
+    fen: FEN_FORK },
+  { name: 'Triple fork', text: 'A fork that hits three pieces. On c7 the knight would attack the king on e8 and the rooks on a8 and a6. Check, the king must move, then take a rook.',
+    fen: FEN_TRIPLE },
+  { name: 'Pin', text: 'A piece cannot move without exposing a more valuable piece behind it. Here the black knight on c6 is pinned to the king on e8 by the bishop on b5.',
+    fen: FEN_PIN },
+  { name: 'Back-rank mate', text: 'The king is trapped behind its own pawns. A rook on the back rank gives checkmate.',
+    fen: FEN_BACK },
+  { name: 'Smothered mate', text: 'The king has no escape because its own pieces block every square. A knight check finishes the game.',
+    fen: FEN_SMOTHER },
+  { name: 'Discovered attack', text: 'One piece moves and uncovers an attack from a piece behind it. If the moved piece also attacks something, the double threat is very hard to meet.', fen: null },
+  { name: 'Skewer', text: 'A piece attacks a valuable piece. When that piece must move, the piece behind it is captured.', fen: null },
+  { name: 'Double check', text: 'Two pieces give check at the same time. The king must move, because no single move can block or capture both attackers.', fen: null },
+  { name: 'Decoy', text: 'A piece is lured to a bad square, so that another tactic can work.', fen: null },
+  { name: 'Zugzwang', text: 'Every move a player has makes the position worse, but they still have to move.', fen: null }
+];
+
+function openTactic(i) {
+  const t = TACTICS[i];
+  $('tacTitle').textContent = t.name;
+  $('tacText').textContent = t.text;
+  $('tacExample').hidden = !t.fen;
+  $('tacExample').onclick = () => showExample(t.name, t.fen);
+  $('tactic').classList.add('show');
+}
+$('tacClose').onclick = () => $('tactic').classList.remove('show');
+$('tacticList').innerHTML = TACTICS.map((t, i) => `<button data-tac="${i}">${t.name}</button>`).join('');
+document.querySelectorAll('[data-tac]').forEach(b => { b.onclick = () => openTactic(+b.dataset.tac); });
+
+/* Shows a tactic's position on the board. You can then play it out yourself. */
+function showExample(name, fen) {
+  $('tactic').classList.remove('show');
+  closeMenu();
+  mode = 'local';
+  $('mode').value = 'local';
+  $('netBox').hidden = true;
+  $('selfRow').hidden = true;
+  S = fromFen(fen);
+  hist = []; sel = null; legalFromSel = []; hint = null; pendingAnim = null; pieceAnim = null;
+  gameNo++;
+  render();
+  coach(name + ': study the position, then play it out yourself.');
+}
+
+/* ===================== MATCH RESULT: the result and the rating count for each side ===================== */
+let resultShownFor = -1;
+const RATING_ORDER = ['!!', '★', '!', '✓', '?', '✗', '??'];
+
+function checkResult() {
+  if (resultShownFor === gameNo || !status(S).over) return;
+  resultShownFor = gameNo;
+  setTimeout(showResult, 500);                       // let the last move be seen first
+}
+
+/* Final rating for one side: the average loss over its moves, and an accuracy score. */
+function finalRating(side) {
+  const losses = (S.losses || []).filter((_, i) => (i % 2 === 0 ? 'w' : 'b') === side);
+  const avg = losses.length ? losses.reduce((t, x) => t + x, 0) / losses.length : 0;
+  let sym;
+  if (avg <= 10) sym = '★';
+  else if (avg <= 25) sym = '!';
+  else if (avg <= 50) sym = '✓';
+  else if (avg <= 90) sym = '?';
+  else if (avg <= 160) sym = '✗';
+  else sym = '??';
+  return { sym, accuracy: Math.round(100 * Math.exp(-avg / 120)) };
+}
+
+function showResult() {
+  const counts = { w: {}, b: {} };
+  S.nags.forEach((n, i) => {                         // even positions are White's moves, odd are Black's
+    if (!n) return;
+    const side = i % 2 === 0 ? 'w' : 'b';
+    counts[side][n] = (counts[side][n] || 0) + 1;
+  });
+  const me = mode === 'ai' ? 'w' : mode === 'online' ? myColor : null;
+  const label = side => {
+    if (mode === 'self') return side === 'w' ? 'White bot' : 'Black bot';
+    if (mode === 'local' || !me) return side === 'w' ? 'White' : 'Black';
+    return side === me ? 'You' : 'Opponent';
+  };
+  const line = side => RATING_ORDER.map(n =>
+    `<span class="rbadge" style="background:${NAG_COLOR[n]}">${n}</span> ${counts[side][n] || 0}`).join('&nbsp;&nbsp;');
+  const final = side => {
+    const f = finalRating(side);
+    return `<p class="help"><b>${label(side)}</b> final rating: ` +
+      `<span class="rbadge" style="background:${NAG_COLOR[f.sym]}">${f.sym}</span> ${NAG_NAME[f.sym]}` +
+      ` · accuracy ${f.accuracy}%<br>${line(side)}</p>`;
+  };
+  $('resultTitle').textContent = status(S).text || 'Game over';
+  $('resultBody').innerHTML = final('w') + final('b');
+  $('result').classList.add('show');
+}
+$('resultClose').onclick = () => $('result').classList.remove('show');
+$('resultNew').onclick = () => { $('result').classList.remove('show'); newGame(false); };
+
+/* ===================== THEMES (change the whole colour scheme) ===================== */
+const THEMES = {
+  logo:    { ui: { bg: '#0d0d0d', panel: '#1a1a1a', light: '#f2f2f2', dark: '#1a1a1a' }, sq: [0xf2f2f2, 0x1a1a1a], piece: [0xffffff, 0x111111] },
+  classic: { ui: { bg: '#1f1b18', panel: '#2c2622', light: '#eeddc0', dark: '#b07a4f' }, sq: [0xeedcb8, 0xb07a4f], piece: [0xf4ead8, 0x2a1d14] },
+  ocean:   { ui: { bg: '#0c1a2a', panel: '#17293f', light: '#dfe9f3', dark: '#4f7ca8' }, sq: [0xdfe9f3, 0x4f7ca8], piece: [0xf2f7fb, 0x1d2f44] },
+  marble:  { ui: { bg: '#18181b', panel: '#26262c', light: '#ececf0', dark: '#8c8f99' }, sq: [0xececf0, 0x8c8f99], piece: [0xfafafa, 0x222226] },
+  forest:  { ui: { bg: '#131b12', panel: '#1f2d1c', light: '#e6e8c8', dark: '#6b8a4a' }, sq: [0xe6e8c8, 0x6b8a4a], piece: [0xf1efd9, 0x1d2a14] }
+};
+
+function applyTheme(name) {
+  const t = THEMES[name] || THEMES.classic;
+  const st = document.documentElement.style;
+  st.setProperty('--bg', t.ui.bg);
+  st.setProperty('--panel', t.ui.panel);
+  st.setProperty('--light', t.ui.light);
+  st.setProperty('--dark', t.ui.dark);
+  document.body.classList.toggle('logo', name === 'logo');
+  for (const k of Object.keys(SHAPES)) {          // 3D board and pieces
+    SHAPES[k].light = t.sq[0];
+    SHAPES[k].dark = t.sq[1];
+    SHAPES[k].white = t.piece[0];
+    SHAPES[k].black = t.piece[1];
+  }
+  if (R3) { R3.tpl = {}; R3.mats = {}; }          // rebuild the pieces in the new colours
+  render();
+}
+$('mTheme').onchange = () => applyTheme($('mTheme').value);
+applyTheme('logo');
+
+newGame(false);
+</script>
+</body>
+</html>
